@@ -1,4 +1,4 @@
-from fastapi import FastAPI, APIRouter
+from fastapi import FastAPI, APIRouter, HTTPException
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
@@ -6,10 +6,9 @@ import os
 import logging
 from pathlib import Path
 from pydantic import BaseModel, Field, ConfigDict
-from typing import List
+from typing import List, Optional
 import uuid
 from datetime import datetime, timezone
-
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -25,46 +24,340 @@ app = FastAPI()
 # Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
 
+# ==================== MODELS ====================
 
-# Define Models
-class StatusCheck(BaseModel):
-    model_config = ConfigDict(extra="ignore")  # Ignore MongoDB's _id field
-    
+class Course(BaseModel):
+    model_config = ConfigDict(extra="ignore")
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    code: str
+    name: str
+    color: str = "#3b82f6"
+    theory_hours: int = 0
+    practice_hours: int = 0
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
-class StatusCheckCreate(BaseModel):
-    client_name: str
+class CourseCreate(BaseModel):
+    code: str
+    name: str
+    color: str = "#3b82f6"
+    theory_hours: int = 0
+    practice_hours: int = 0
 
-# Add your routes to the router instead of directly to app
+class Teacher(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    name: str
+    email: Optional[str] = None
+    phone: Optional[str] = None
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class TeacherCreate(BaseModel):
+    name: str
+    email: Optional[str] = None
+    phone: Optional[str] = None
+
+class Cycle(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    name: str
+    career: str
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class CycleCreate(BaseModel):
+    name: str
+    career: str
+
+class ScheduleBlock(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    course_id: str
+    block_name: str  # Para identificar bloques relacionados
+    type: str  # "teoria" o "practica"
+    teacher_id: str
+    day: str  # "lunes", "martes", etc.
+    start_time: str  # "07:30"
+    end_time: str  # "09:00"
+    cycle_id: str
+    classroom: Optional[str] = None
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class ScheduleBlockCreate(BaseModel):
+    course_id: str
+    block_name: str
+    type: str
+    teacher_id: str
+    day: str
+    start_time: str
+    end_time: str
+    cycle_id: str
+    classroom: Optional[str] = None
+
+class ScheduleBlockUpdate(BaseModel):
+    course_id: Optional[str] = None
+    block_name: Optional[str] = None
+    type: Optional[str] = None
+    teacher_id: Optional[str] = None
+    day: Optional[str] = None
+    start_time: Optional[str] = None
+    end_time: Optional[str] = None
+    cycle_id: Optional[str] = None
+    classroom: Optional[str] = None
+
+class TimeSlot(BaseModel):
+    start: str
+    end: str
+    is_break: bool = False
+    is_lunch: bool = False
+
+# ==================== COURSES ENDPOINTS ====================
+
+@api_router.post("/courses", response_model=Course)
+async def create_course(course: CourseCreate):
+    course_obj = Course(**course.model_dump())
+    doc = course_obj.model_dump()
+    doc['created_at'] = doc['created_at'].isoformat()
+    await db.courses.insert_one(doc)
+    return course_obj
+
+@api_router.get("/courses", response_model=List[Course])
+async def get_courses():
+    courses = await db.courses.find({}, {"_id": 0}).to_list(1000)
+    for course in courses:
+        if isinstance(course['created_at'], str):
+            course['created_at'] = datetime.fromisoformat(course['created_at'])
+    return courses
+
+@api_router.get("/courses/{course_id}", response_model=Course)
+async def get_course(course_id: str):
+    course = await db.courses.find_one({"id": course_id}, {"_id": 0})
+    if not course:
+        raise HTTPException(status_code=404, detail="Course not found")
+    if isinstance(course['created_at'], str):
+        course['created_at'] = datetime.fromisoformat(course['created_at'])
+    return course
+
+@api_router.put("/courses/{course_id}", response_model=Course)
+async def update_course(course_id: str, course: CourseCreate):
+    updated_data = course.model_dump()
+    result = await db.courses.update_one(
+        {"id": course_id},
+        {"$set": updated_data}
+    )
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Course not found")
+    return await get_course(course_id)
+
+@api_router.delete("/courses/{course_id}")
+async def delete_course(course_id: str):
+    result = await db.courses.delete_one({"id": course_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Course not found")
+    # Also delete related schedule blocks
+    await db.schedule_blocks.delete_many({"course_id": course_id})
+    return {"message": "Course deleted successfully"}
+
+# ==================== TEACHERS ENDPOINTS ====================
+
+@api_router.post("/teachers", response_model=Teacher)
+async def create_teacher(teacher: TeacherCreate):
+    teacher_obj = Teacher(**teacher.model_dump())
+    doc = teacher_obj.model_dump()
+    doc['created_at'] = doc['created_at'].isoformat()
+    await db.teachers.insert_one(doc)
+    return teacher_obj
+
+@api_router.get("/teachers", response_model=List[Teacher])
+async def get_teachers():
+    teachers = await db.teachers.find({}, {"_id": 0}).to_list(1000)
+    for teacher in teachers:
+        if isinstance(teacher['created_at'], str):
+            teacher['created_at'] = datetime.fromisoformat(teacher['created_at'])
+    return teachers
+
+@api_router.get("/teachers/{teacher_id}", response_model=Teacher)
+async def get_teacher(teacher_id: str):
+    teacher = await db.teachers.find_one({"id": teacher_id}, {"_id": 0})
+    if not teacher:
+        raise HTTPException(status_code=404, detail="Teacher not found")
+    if isinstance(teacher['created_at'], str):
+        teacher['created_at'] = datetime.fromisoformat(teacher['created_at'])
+    return teacher
+
+@api_router.put("/teachers/{teacher_id}", response_model=Teacher)
+async def update_teacher(teacher_id: str, teacher: TeacherCreate):
+    updated_data = teacher.model_dump()
+    result = await db.teachers.update_one(
+        {"id": teacher_id},
+        {"$set": updated_data}
+    )
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Teacher not found")
+    return await get_teacher(teacher_id)
+
+@api_router.delete("/teachers/{teacher_id}")
+async def delete_teacher(teacher_id: str):
+    result = await db.teachers.delete_one({"id": teacher_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Teacher not found")
+    return {"message": "Teacher deleted successfully"}
+
+# ==================== CYCLES ENDPOINTS ====================
+
+@api_router.post("/cycles", response_model=Cycle)
+async def create_cycle(cycle: CycleCreate):
+    cycle_obj = Cycle(**cycle.model_dump())
+    doc = cycle_obj.model_dump()
+    doc['created_at'] = doc['created_at'].isoformat()
+    await db.cycles.insert_one(doc)
+    return cycle_obj
+
+@api_router.get("/cycles", response_model=List[Cycle])
+async def get_cycles():
+    cycles = await db.cycles.find({}, {"_id": 0}).to_list(1000)
+    for cycle in cycles:
+        if isinstance(cycle['created_at'], str):
+            cycle['created_at'] = datetime.fromisoformat(cycle['created_at'])
+    return cycles
+
+@api_router.get("/cycles/{cycle_id}", response_model=Cycle)
+async def get_cycle(cycle_id: str):
+    cycle = await db.cycles.find_one({"id": cycle_id}, {"_id": 0})
+    if not cycle:
+        raise HTTPException(status_code=404, detail="Cycle not found")
+    if isinstance(cycle['created_at'], str):
+        cycle['created_at'] = datetime.fromisoformat(cycle['created_at'])
+    return cycle
+
+@api_router.put("/cycles/{cycle_id}", response_model=Cycle)
+async def update_cycle(cycle_id: str, cycle: CycleCreate):
+    updated_data = cycle.model_dump()
+    result = await db.cycles.update_one(
+        {"id": cycle_id},
+        {"$set": updated_data}
+    )
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Cycle not found")
+    return await get_cycle(cycle_id)
+
+@api_router.delete("/cycles/{cycle_id}")
+async def delete_cycle(cycle_id: str):
+    result = await db.cycles.delete_one({"id": cycle_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Cycle not found")
+    # Also delete related schedule blocks
+    await db.schedule_blocks.delete_many({"cycle_id": cycle_id})
+    return {"message": "Cycle deleted successfully"}
+
+# ==================== SCHEDULE BLOCKS ENDPOINTS ====================
+
+@api_router.post("/schedule-blocks", response_model=ScheduleBlock)
+async def create_schedule_block(block: ScheduleBlockCreate):
+    block_obj = ScheduleBlock(**block.model_dump())
+    doc = block_obj.model_dump()
+    doc['created_at'] = doc['created_at'].isoformat()
+    await db.schedule_blocks.insert_one(doc)
+    return block_obj
+
+@api_router.get("/schedule-blocks", response_model=List[ScheduleBlock])
+async def get_schedule_blocks():
+    blocks = await db.schedule_blocks.find({}, {"_id": 0}).to_list(10000)
+    for block in blocks:
+        if isinstance(block['created_at'], str):
+            block['created_at'] = datetime.fromisoformat(block['created_at'])
+    return blocks
+
+@api_router.get("/schedule-blocks/by-cycle/{cycle_id}", response_model=List[ScheduleBlock])
+async def get_schedule_blocks_by_cycle(cycle_id: str):
+    blocks = await db.schedule_blocks.find({"cycle_id": cycle_id}, {"_id": 0}).to_list(10000)
+    for block in blocks:
+        if isinstance(block['created_at'], str):
+            block['created_at'] = datetime.fromisoformat(block['created_at'])
+    return blocks
+
+@api_router.get("/schedule-blocks/by-teacher/{teacher_id}", response_model=List[ScheduleBlock])
+async def get_schedule_blocks_by_teacher(teacher_id: str):
+    blocks = await db.schedule_blocks.find({"teacher_id": teacher_id}, {"_id": 0}).to_list(10000)
+    for block in blocks:
+        if isinstance(block['created_at'], str):
+            block['created_at'] = datetime.fromisoformat(block['created_at'])
+    return blocks
+
+@api_router.get("/schedule-blocks/{block_id}", response_model=ScheduleBlock)
+async def get_schedule_block(block_id: str):
+    block = await db.schedule_blocks.find_one({"id": block_id}, {"_id": 0})
+    if not block:
+        raise HTTPException(status_code=404, detail="Schedule block not found")
+    if isinstance(block['created_at'], str):
+        block['created_at'] = datetime.fromisoformat(block['created_at'])
+    return block
+
+@api_router.put("/schedule-blocks/{block_id}", response_model=ScheduleBlock)
+async def update_schedule_block(block_id: str, block: ScheduleBlockUpdate):
+    updated_data = {k: v for k, v in block.model_dump().items() if v is not None}
+    if not updated_data:
+        raise HTTPException(status_code=400, detail="No fields to update")
+    
+    result = await db.schedule_blocks.update_one(
+        {"id": block_id},
+        {"$set": updated_data}
+    )
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Schedule block not found")
+    return await get_schedule_block(block_id)
+
+@api_router.delete("/schedule-blocks/{block_id}")
+async def delete_schedule_block(block_id: str):
+    result = await db.schedule_blocks.delete_one({"id": block_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Schedule block not found")
+    return {"message": "Schedule block deleted successfully"}
+
+# ==================== TIME SLOTS ENDPOINT ====================
+
+@api_router.get("/time-slots", response_model=List[TimeSlot])
+async def get_time_slots():
+    """Genera los bloques de tiempo académico según el horario de la universidad"""
+    slots = []
+    
+    # Horario matutino
+    slots.extend([
+        TimeSlot(start="07:30", end="08:15"),
+        TimeSlot(start="08:15", end="09:00"),
+        TimeSlot(start="09:00", end="09:10", is_break=True),
+        TimeSlot(start="09:10", end="09:55"),
+        TimeSlot(start="09:55", end="10:40"),
+        TimeSlot(start="10:40", end="10:50", is_break=True),
+        TimeSlot(start="10:50", end="11:35"),
+        TimeSlot(start="11:35", end="12:20"),
+        TimeSlot(start="12:20", end="12:30", is_break=True),
+        TimeSlot(start="12:30", end="13:15"),
+        TimeSlot(start="13:15", end="14:00"),
+        TimeSlot(start="14:00", end="14:30", is_lunch=True),
+    ])
+    
+    # Horario vespertino y nocturno
+    slots.extend([
+        TimeSlot(start="14:30", end="15:15"),
+        TimeSlot(start="15:15", end="16:00"),
+        TimeSlot(start="16:00", end="16:10", is_break=True),
+        TimeSlot(start="16:10", end="16:55"),
+        TimeSlot(start="16:55", end="17:40"),
+        TimeSlot(start="17:40", end="17:50", is_break=True),
+        TimeSlot(start="17:50", end="18:35"),
+        TimeSlot(start="18:35", end="19:20"),
+        TimeSlot(start="19:20", end="19:30", is_break=True),
+        TimeSlot(start="19:30", end="20:15"),
+        TimeSlot(start="20:15", end="21:00"),
+        TimeSlot(start="21:00", end="21:10", is_break=True),
+        TimeSlot(start="21:10", end="21:55"),
+        TimeSlot(start="21:55", end="22:40"),
+    ])
+    
+    return slots
+
 @api_router.get("/")
 async def root():
-    return {"message": "Hello World"}
-
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.model_dump()
-    status_obj = StatusCheck(**status_dict)
-    
-    # Convert to dict and serialize datetime to ISO string for MongoDB
-    doc = status_obj.model_dump()
-    doc['timestamp'] = doc['timestamp'].isoformat()
-    
-    _ = await db.status_checks.insert_one(doc)
-    return status_obj
-
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks():
-    # Exclude MongoDB's _id field from the query results
-    status_checks = await db.status_checks.find({}, {"_id": 0}).to_list(1000)
-    
-    # Convert ISO string timestamps back to datetime objects
-    for check in status_checks:
-        if isinstance(check['timestamp'], str):
-            check['timestamp'] = datetime.fromisoformat(check['timestamp'])
-    
-    return status_checks
+    return {"message": "University Schedule API"}
 
 # Include the router in the main app
 app.include_router(api_router)
