@@ -1,0 +1,162 @@
+import React from 'react';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from './ui/select';
+import { Edit2, Trash2 } from 'lucide-react';
+import { Button } from './ui/button';
+
+const DAYS = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
+
+export default function TeacherScheduleView({
+  teachers,
+  selectedTeacher,
+  setSelectedTeacher,
+  scheduleBlocks,
+  courses,
+  cycles,
+  timeSlots,
+  onEditBlock,
+  onDeleteBlock
+}) {
+  const selectedTeacherData = teachers.find(t => t.id === selectedTeacher);
+  const teacherBlocks = scheduleBlocks.filter(block => block.teacher_id === selectedTeacher);
+
+  const getCourse = (courseId) => courses.find(c => c.id === courseId);
+  const getCycle = (cycleId) => cycles.find(c => c.id === cycleId);
+
+  const getBlocksForSlot = (day, time) => {
+    return teacherBlocks.filter(block => 
+      block.day === day && block.start_time === time
+    );
+  };
+
+  if (teachers.length === 0) {
+    return (
+      <div className="text-center py-12" data-testid="no-teachers-message">
+        <p className="text-slate-600 text-lg mb-4">No hay docentes creados</p>
+        <p className="text-slate-500">Crea un docente desde el panel lateral para comenzar</p>
+      </div>
+    );
+  }
+
+  return (
+    <div data-testid="teacher-schedule-view">
+      <div className="mb-6">
+        <label className="block text-sm font-medium text-slate-700 mb-2">Seleccionar Docente</label>
+        <Select value={selectedTeacher} onValueChange={setSelectedTeacher}>
+          <SelectTrigger className="w-full max-w-md" data-testid="teacher-selector">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {teachers.map((teacher) => (
+              <SelectItem key={teacher.id} value={teacher.id}>
+                {teacher.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      {selectedTeacherData && (
+        <div className="mb-4 p-4 bg-green-50 border border-green-200 rounded-lg">
+          <h3 className="font-semibold text-green-900">{selectedTeacherData.name}</h3>
+          {selectedTeacherData.email && (
+            <p className="text-sm text-green-700">{selectedTeacherData.email}</p>
+          )}
+        </div>
+      )}
+
+      <div className="overflow-x-auto bg-white rounded-lg shadow">
+        <div className="schedule-grid" style={{ minWidth: '1200px' }}>
+          {/* Header Row */}
+          <div className="schedule-header">Hora</div>
+          {DAYS.map((day) => (
+            <div key={day} className="schedule-header">
+              {day.charAt(0).toUpperCase() + day.slice(1)}
+            </div>
+          ))}
+
+          {/* Time Slots */}
+          {timeSlots.map((slot, idx) => (
+            <React.Fragment key={idx}>
+              <div className={`time-cell ${
+                slot.is_break ? 'break-cell' : 
+                slot.is_lunch ? 'lunch-cell' : ''
+              }`}>
+                <div className="text-xs font-semibold">{slot.start}</div>
+                <div className="text-xs">{slot.end}</div>
+                {slot.is_break && <div className="text-xs mt-1">Descanso</div>}
+                {slot.is_lunch && <div className="text-xs mt-1">Almuerzo</div>}
+              </div>
+              
+              {DAYS.map((day) => {
+                const blocks = getBlocksForSlot(day, slot.start);
+                return (
+                  <div 
+                    key={`${day}-${slot.start}`} 
+                    className={`schedule-cell ${
+                      slot.is_break ? 'break-cell' : 
+                      slot.is_lunch ? 'lunch-cell' : ''
+                    }`}
+                    data-testid={`teacher-cell-${day}-${slot.start}`}
+                  >
+                    {blocks.map((block) => {
+                      const course = getCourse(block.course_id);
+                      const cycle = getCycle(block.cycle_id);
+                      return (
+                        <div
+                          key={block.id}
+                          className="schedule-block group relative"
+                          style={{ 
+                            backgroundColor: course?.color || '#3b82f6',
+                            color: '#ffffff'
+                          }}
+                          data-testid={`teacher-block-${block.id}`}
+                        >
+                          <div className="flex items-start justify-between">
+                            <div className="flex-1">
+                              <div className="block-course">{course?.code}</div>
+                              <div className="block-type">{block.type}</div>
+                              <div className="block-teacher text-xs">{cycle?.name}</div>
+                              {block.classroom && (
+                                <div className="block-teacher">{block.classroom}</div>
+                              )}
+                            </div>
+                            <div className="opacity-0 group-hover:opacity-100 transition-opacity flex gap-1">
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className="h-6 w-6 p-0 hover:bg-white/20"
+                                onClick={() => onEditBlock(block)}
+                                data-testid={`edit-teacher-block-${block.id}`}
+                              >
+                                <Edit2 className="w-3 h-3" />
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className="h-6 w-6 p-0 hover:bg-white/20"
+                                onClick={() => onDeleteBlock(block.id)}
+                                data-testid={`delete-teacher-block-${block.id}`}
+                              >
+                                <Trash2 className="w-3 h-3" />
+                              </Button>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })}
+            </React.Fragment>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}

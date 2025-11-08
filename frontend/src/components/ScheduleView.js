@@ -1,0 +1,165 @@
+import React from 'react';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from './ui/select';
+import { Edit2, Trash2, GripVertical } from 'lucide-react';
+import { Button } from './ui/button';
+
+const DAYS = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
+
+export default function ScheduleView({
+  cycles,
+  selectedCycle,
+  setSelectedCycle,
+  scheduleBlocks,
+  courses,
+  teachers,
+  timeSlots,
+  onEditBlock,
+  onDeleteBlock,
+  onUpdateBlock
+}) {
+  const selectedCycleData = cycles.find(c => c.id === selectedCycle);
+  const cycleBlocks = scheduleBlocks.filter(block => block.cycle_id === selectedCycle);
+
+  const getCourse = (courseId) => courses.find(c => c.id === courseId);
+  const getTeacher = (teacherId) => teachers.find(t => t.id === teacherId);
+
+  const getBlocksForSlot = (day, time) => {
+    return cycleBlocks.filter(block => 
+      block.day === day && block.start_time === time
+    );
+  };
+
+  const academicSlots = timeSlots.filter(slot => !slot.is_break && !slot.is_lunch);
+  const breakSlots = timeSlots.filter(slot => slot.is_break);
+  const lunchSlot = timeSlots.find(slot => slot.is_lunch);
+
+  if (cycles.length === 0) {
+    return (
+      <div className="text-center py-12" data-testid="no-cycles-message">
+        <p className="text-slate-600 text-lg mb-4">No hay ciclos creados</p>
+        <p className="text-slate-500">Crea un ciclo desde el panel lateral para comenzar</p>
+      </div>
+    );
+  }
+
+  return (
+    <div data-testid="schedule-view">
+      <div className="mb-6">
+        <label className="block text-sm font-medium text-slate-700 mb-2">Seleccionar Ciclo/Carrera</label>
+        <Select value={selectedCycle} onValueChange={setSelectedCycle}>
+          <SelectTrigger className="w-full max-w-md" data-testid="cycle-selector">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {cycles.map((cycle) => (
+              <SelectItem key={cycle.id} value={cycle.id}>
+                {cycle.name} - {cycle.career}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      {selectedCycleData && (
+        <div className="mb-4 p-4 bg-blue-50 border border-blue-200 rounded-lg">
+          <h3 className="font-semibold text-blue-900">{selectedCycleData.name}</h3>
+          <p className="text-sm text-blue-700">{selectedCycleData.career}</p>
+        </div>
+      )}
+
+      <div className="overflow-x-auto bg-white rounded-lg shadow">
+        <div className="schedule-grid" style={{ minWidth: '1200px' }}>
+          {/* Header Row */}
+          <div className="schedule-header">Hora</div>
+          {DAYS.map((day) => (
+            <div key={day} className="schedule-header">
+              {day.charAt(0).toUpperCase() + day.slice(1)}
+            </div>
+          ))}
+
+          {/* Time Slots */}
+          {timeSlots.map((slot, idx) => (
+            <React.Fragment key={idx}>
+              <div className={`time-cell ${
+                slot.is_break ? 'break-cell' : 
+                slot.is_lunch ? 'lunch-cell' : ''
+              }`}>
+                <div className="text-xs font-semibold">{slot.start}</div>
+                <div className="text-xs">{slot.end}</div>
+                {slot.is_break && <div className="text-xs mt-1">Descanso</div>}
+                {slot.is_lunch && <div className="text-xs mt-1">Almuerzo</div>}
+              </div>
+              
+              {DAYS.map((day) => {
+                const blocks = getBlocksForSlot(day, slot.start);
+                return (
+                  <div 
+                    key={`${day}-${slot.start}`} 
+                    className={`schedule-cell ${
+                      slot.is_break ? 'break-cell' : 
+                      slot.is_lunch ? 'lunch-cell' : ''
+                    }`}
+                    data-testid={`cell-${day}-${slot.start}`}
+                  >
+                    {blocks.map((block) => {
+                      const course = getCourse(block.course_id);
+                      const teacher = getTeacher(block.teacher_id);
+                      return (
+                        <div
+                          key={block.id}
+                          className="schedule-block group relative"
+                          style={{ 
+                            backgroundColor: course?.color || '#3b82f6',
+                            color: '#ffffff'
+                          }}
+                          data-testid={`schedule-block-${block.id}`}
+                        >
+                          <div className="flex items-start justify-between">
+                            <div className="flex-1">
+                              <div className="block-course">{course?.code}</div>
+                              <div className="block-type">{block.type}</div>
+                              <div className="block-teacher">{teacher?.name}</div>
+                              {block.classroom && (
+                                <div className="block-teacher">{block.classroom}</div>
+                              )}
+                            </div>
+                            <div className="opacity-0 group-hover:opacity-100 transition-opacity flex gap-1">
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className="h-6 w-6 p-0 hover:bg-white/20"
+                                onClick={() => onEditBlock(block)}
+                                data-testid={`edit-block-${block.id}`}
+                              >
+                                <Edit2 className="w-3 h-3" />
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className="h-6 w-6 p-0 hover:bg-white/20"
+                                onClick={() => onDeleteBlock(block.id)}
+                                data-testid={`delete-block-${block.id}`}
+                              >
+                                <Trash2 className="w-3 h-3" />
+                              </Button>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })}
+            </React.Fragment>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
