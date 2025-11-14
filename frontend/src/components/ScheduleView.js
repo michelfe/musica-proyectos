@@ -87,7 +87,6 @@ export default function ScheduleView({
           {timeSlots.filter(slot => !slot.is_break).map((slot, idx) => (
             <React.Fragment key={idx}>
               <div className={`time-cell ${
-                slot.is_break ? 'break-cell' : 
                 slot.is_lunch ? 'lunch-cell' : ''
               }`}>
                 <div className="text-xs font-semibold">{slot.start}</div>
