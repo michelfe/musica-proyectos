@@ -100,7 +100,6 @@ export default function ScheduleView({
                   <div 
                     key={`${day}-${slot.start}`} 
                     className={`schedule-cell ${
-                      slot.is_break ? 'break-cell' : 
                       slot.is_lunch ? 'lunch-cell' : ''
                     }`}
                     data-testid={`cell-${day}-${slot.start}`}
