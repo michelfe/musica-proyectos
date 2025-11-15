@@ -115,24 +115,35 @@ export default function TeacherScheduleView({
               
               {DAYS.map((day) => {
                 const blocks = getBlocksForSlot(day, slot.start);
+                const isMiddle = isBlockInMiddle(day, slot.start);
+                
                 return (
                   <div 
                     key={`${day}-${slot.start}`} 
                     className={`schedule-cell ${
                       slot.is_lunch ? 'lunch-cell' : ''
-                    }`}
+                    } ${isMiddle ? 'pointer-events-none' : ''}`}
                     data-testid={`teacher-cell-${day}-${slot.start}`}
+                    style={{ position: 'relative' }}
                   >
-                    {blocks.map((block) => {
+                    {!isMiddle && blocks.map((block) => {
                       const course = getCourse(block.course_id);
                       const cycle = getCycle(block.cycle_id);
+                      const rowSpan = calculateBlockSpan(block);
+                      
                       return (
                         <div
                           key={block.id}
                           className="schedule-block group relative"
                           style={{ 
                             backgroundColor: course?.color || '#3b82f6',
-                            color: '#ffffff'
+                            color: '#ffffff',
+                            position: 'absolute',
+                            top: 0,
+                            left: 0,
+                            right: 0,
+                            height: rowSpan > 1 ? `calc(${rowSpan * 100}% + ${(rowSpan - 1) * 1}px)` : '100%',
+                            zIndex: 1
                           }}
                           data-testid={`teacher-block-${block.id}`}
                         >
