@@ -81,7 +81,7 @@ export default function TeacherScheduleView({
           ))}
 
           {/* Time Slots */}
-          {timeSlots.map((slot, idx) => (
+          {timeSlots.filter(slot => !slot.is_break).map((slot, idx) => (
             <React.Fragment key={idx}>
               <div className={`time-cell ${
                 slot.is_break ? 'break-cell' : 
