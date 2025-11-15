@@ -31,6 +31,45 @@ export default function ScheduleView({
 
   // Filter only non-break slots for display
   const displaySlots = timeSlots.filter(slot => !slot.is_break);
+  const lunchSlot = timeSlots.find(slot => slot.is_lunch);
+
+  // Check if a block crosses lunch time
+  const blockCrossesLunch = (block) => {
+    if (!lunchSlot) return false;
+    return block.start_time < lunchSlot.start && block.end_time > lunchSlot.end;
+  };
+
+  // Split blocks that cross lunch into two parts
+  const splitBlocksForLunch = (blocks) => {
+    const result = [];
+    blocks.forEach(block => {
+      if (blockCrossesLunch(block)) {
+        // Create two separate visual blocks
+        result.push({
+          ...block,
+          id: block.id + '_before_lunch',
+          originalId: block.id,
+          end_time: lunchSlot.start,
+          isPartial: true,
+          partLabel: 'antes almuerzo'
+        });
+        result.push({
+          ...block,
+          id: block.id + '_after_lunch',
+          originalId: block.id,
+          start_time: lunchSlot.end,
+          isPartial: true,
+          partLabel: 'después almuerzo'
+        });
+      } else {
+        result.push(block);
+      }
+    });
+    return result;
+  };
+
+  // Apply split to all blocks
+  const splitCycleBlocks = splitBlocksForLunch(cycleBlocks);
 
   // Calculate how many slots a block spans
   const calculateBlockSpan = (block) => {
@@ -52,7 +91,7 @@ export default function ScheduleView({
 
   // Check if a block is in the middle of another block (should be hidden)
   const isBlockInMiddle = (day, time) => {
-    return cycleBlocks.some(block => {
+    return splitCycleBlocks.some(block => {
       if (block.day !== day || block.start_time === time) return false;
       const startIdx = displaySlots.findIndex(slot => slot.start === block.start_time);
       let endIdx = displaySlots.findIndex(slot => slot.end === block.end_time);
@@ -68,7 +107,7 @@ export default function ScheduleView({
   };
 
   const getBlocksForSlot = (day, time) => {
-    return cycleBlocks.filter(block => 
+    return splitCycleBlocks.filter(block => 
       block.day === day && block.start_time === time
     );
   };
