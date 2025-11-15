@@ -386,6 +386,38 @@ async def update_schedule_block(block_id: str, block: ScheduleBlockUpdate):
     if not updated_data:
         raise HTTPException(status_code=400, detail="No fields to update")
     
+    # Get the existing block to merge data
+    existing_block = await db.schedule_blocks.find_one({"id": block_id}, {"_id": 0})
+    if not existing_block:
+        raise HTTPException(status_code=404, detail="Schedule block not found")
+    
+    # Merge existing data with updates
+    block_data = {**existing_block, **updated_data}
+    
+    # Check for conflicts (excluding this block)
+    conflicts = await check_conflicts(block_data, exclude_block_id=block_id)
+    
+    if conflicts["has_conflicts"]:
+        error_messages = []
+        
+        if conflicts["teacher_conflicts"]:
+            error_messages.append(
+                f"Conflicto de docente: El docente ya tiene una clase programada en este horario"
+            )
+        
+        if conflicts["classroom_conflicts"]:
+            error_messages.append(
+                f"Conflicto de aula: El aula '{block_data.get('classroom')}' ya está ocupada en este horario"
+            )
+        
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "message": " | ".join(error_messages),
+                "conflicts": conflicts
+            }
+        )
+    
     result = await db.schedule_blocks.update_one(
         {"id": block_id},
         {"$set": updated_data}
