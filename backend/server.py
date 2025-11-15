@@ -26,6 +26,76 @@ api_router = APIRouter(prefix="/api")
 
 # ==================== MODELS ====================
 
+# Período Académico (2025-1, 2025-2, etc.)
+class AcademicPeriod(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    name: str  # "2025-1", "2025-2"
+    year: int
+    semester: int  # 1 o 2
+    start_date: Optional[str] = None
+    end_date: Optional[str] = None
+    is_active: bool = True
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class AcademicPeriodCreate(BaseModel):
+    name: str
+    year: int
+    semester: int
+    start_date: Optional[str] = None
+    end_date: Optional[str] = None
+    is_active: bool = True
+
+# Carrera/Programa (DTPs CAMD, DTPs CPUU, DTCs, etc.)
+class Career(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    code: str  # "DTPS-CAMD", "DTPS-CPUU"
+    name: str  # "Comunicación Audiovisual en Medios Digitales"
+    color: str = "#3b82f6"  # Color para identificar en el horario
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class CareerCreate(BaseModel):
+    code: str
+    name: str
+    color: str = "#3b82f6"
+
+# Ciclo Académico (1er Ciclo, 2do Ciclo, etc.)
+class AcademicCycle(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    career_id: str
+    cycle_number: int  # 1, 2, 3, ..., 10
+    section: Optional[str] = None  # "A", "B", "C", None
+    module: Optional[str] = None  # "Módulo 1", "Módulo 2"
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class AcademicCycleCreate(BaseModel):
+    career_id: str
+    cycle_number: int
+    section: Optional[str] = None
+    module: Optional[str] = None
+
+# Aula
+class Classroom(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    code: str  # "Aula 101", "Lab 201"
+    name: str
+    capacity: Optional[int] = None
+    building: Optional[str] = None
+    floor: Optional[str] = None
+    equipment: Optional[str] = None  # "Proyector, Pizarra Digital"
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class ClassroomCreate(BaseModel):
+    code: str
+    name: str
+    capacity: Optional[int] = None
+    building: Optional[str] = None
+    floor: Optional[str] = None
+    equipment: Optional[str] = None
+
 class Course(BaseModel):
     model_config = ConfigDict(extra="ignore")
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
@@ -34,6 +104,7 @@ class Course(BaseModel):
     color: str = "#3b82f6"
     theory_hours: int = 0
     practice_hours: int = 0
+    career_id: Optional[str] = None  # Ahora curso puede estar asociado a una carrera
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 class CourseCreate(BaseModel):
@@ -42,6 +113,7 @@ class CourseCreate(BaseModel):
     color: str = "#3b82f6"
     theory_hours: int = 0
     practice_hours: int = 0
+    career_id: Optional[str] = None
 
 class Teacher(BaseModel):
     model_config = ConfigDict(extra="ignore")
@@ -56,6 +128,7 @@ class TeacherCreate(BaseModel):
     email: Optional[str] = None
     phone: Optional[str] = None
 
+# Ciclo (LEGACY - mantener por compatibilidad pero deprecar)
 class Cycle(BaseModel):
     model_config = ConfigDict(extra="ignore")
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
@@ -67,18 +140,25 @@ class CycleCreate(BaseModel):
     name: str
     career: str
 
+# ScheduleBlock actualizado con nuevos campos
 class ScheduleBlock(BaseModel):
     model_config = ConfigDict(extra="ignore")
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     course_id: str
-    block_name: str  # Para identificar bloques relacionados
+    block_name: str
     type: str  # "teoria" o "practica"
     teacher_id: str
-    day: str  # "lunes", "martes", etc.
-    start_time: str  # "07:30"
-    end_time: str  # "09:00"
-    cycle_id: str
-    classroom: Optional[str] = None
+    day: str
+    start_time: str
+    end_time: str
+    # Nuevos campos
+    period_id: Optional[str] = None  # Período académico
+    career_id: Optional[str] = None  # Carrera
+    academic_cycle_id: Optional[str] = None  # Ciclo académico (1er, 2do, etc.)
+    classroom_id: Optional[str] = None  # ID del aula
+    # Legacy
+    cycle_id: Optional[str] = None  # Mantener por compatibilidad
+    classroom: Optional[str] = None  # String del aula (legacy)
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 class ScheduleBlockCreate(BaseModel):
@@ -89,8 +169,12 @@ class ScheduleBlockCreate(BaseModel):
     day: str
     start_time: str
     end_time: str
-    cycle_id: str
-    classroom: Optional[str] = None
+    period_id: Optional[str] = None
+    career_id: Optional[str] = None
+    academic_cycle_id: Optional[str] = None
+    classroom_id: Optional[str] = None
+    cycle_id: Optional[str] = None  # Legacy
+    classroom: Optional[str] = None  # Legacy
 
 class ScheduleBlockUpdate(BaseModel):
     course_id: Optional[str] = None
@@ -100,6 +184,10 @@ class ScheduleBlockUpdate(BaseModel):
     day: Optional[str] = None
     start_time: Optional[str] = None
     end_time: Optional[str] = None
+    period_id: Optional[str] = None
+    career_id: Optional[str] = None
+    academic_cycle_id: Optional[str] = None
+    classroom_id: Optional[str] = None
     cycle_id: Optional[str] = None
     classroom: Optional[str] = None
 
