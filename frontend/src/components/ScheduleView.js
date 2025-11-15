@@ -134,6 +134,53 @@ export default function ScheduleView({
 
   const academicSlots = timeSlots.filter(slot => !slot.is_break && !slot.is_lunch);
   const breakSlots = timeSlots.filter(slot => slot.is_break);
+
+  // Drag and drop handlers
+  const handleDragStart = (event) => {
+    const blockId = event.active.id;
+    const block = splitCycleBlocks.find(b => b.id === blockId || b.originalId === blockId);
+    setActiveId(blockId);
+    setDraggedBlock(block);
+  };
+
+  const handleDragEnd = (event) => {
+    const { active, over } = event;
+    
+    if (over && active.id !== over.id) {
+      const [day, time] = over.id.split('_');
+      const blockToMove = splitCycleBlocks.find(b => b.id === active.id || b.originalId === active.id);
+      
+      if (blockToMove && !blockToMove.isPartial) {
+        // Calculate time difference to maintain block duration
+        const startIdx = displaySlots.findIndex(slot => slot.start === blockToMove.start_time);
+        const endIdx = displaySlots.findIndex(slot => slot.end === blockToMove.end_time) || 
+                      displaySlots.findIndex((slot, idx) => {
+                        const nextSlot = displaySlots[idx + 1];
+                        return slot.end <= blockToMove.end_time && (!nextSlot || nextSlot.start >= blockToMove.end_time);
+                      });
+        const duration = endIdx - startIdx + 1;
+        
+        const newStartIdx = displaySlots.findIndex(slot => slot.start === time);
+        const newEndIdx = Math.min(newStartIdx + duration - 1, displaySlots.length - 1);
+        
+        const updatedBlock = {
+          day: day,
+          start_time: displaySlots[newStartIdx].start,
+          end_time: displaySlots[newEndIdx].end
+        };
+        
+        onUpdateBlock(blockToMove.originalId || blockToMove.id, updatedBlock);
+      }
+    }
+    
+    setActiveId(null);
+    setDraggedBlock(null);
+  };
+
+  const handleDragCancel = () => {
+    setActiveId(null);
+    setDraggedBlock(null);
+  };
   const lunchSlot = timeSlots.find(slot => slot.is_lunch);
 
   if (cycles.length === 0) {
