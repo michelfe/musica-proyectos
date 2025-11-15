@@ -35,7 +35,17 @@ export default function ScheduleView({
   // Calculate how many slots a block spans
   const calculateBlockSpan = (block) => {
     const startIdx = displaySlots.findIndex(slot => slot.start === block.start_time);
-    const endIdx = displaySlots.findIndex(slot => slot.end === block.end_time);
+    // Find the slot where the block ends (the slot that starts at or before block.end_time and ends at or after)
+    let endIdx = displaySlots.findIndex(slot => slot.end === block.end_time);
+    
+    // If exact match not found, find the slot that contains the end time
+    if (endIdx === -1) {
+      endIdx = displaySlots.findIndex((slot, idx) => {
+        const nextSlot = displaySlots[idx + 1];
+        return slot.end <= block.end_time && (!nextSlot || nextSlot.start >= block.end_time);
+      });
+    }
+    
     if (startIdx === -1 || endIdx === -1) return 1;
     return endIdx - startIdx + 1;
   };
