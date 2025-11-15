@@ -187,7 +187,28 @@ export default function Dashboard() {
       setEditingItem(null);
     } catch (error) {
       console.error('Error saving schedule block:', error);
-      toast.error('Error al guardar el bloque');
+      
+      // Handle conflict errors (409)
+      if (error.response && error.response.status === 409) {
+        const conflictData = error.response.data;
+        
+        if (conflictData.detail && conflictData.detail.message) {
+          toast.error(conflictData.detail.message, {
+            duration: 6000,
+            style: {
+              background: '#fee2e2',
+              color: '#991b1b',
+              border: '2px solid #ef4444'
+            }
+          });
+        } else {
+          toast.error('Conflicto de horario detectado', {
+            duration: 5000
+          });
+        }
+      } else {
+        toast.error('Error al guardar el bloque');
+      }
     }
   };
 
