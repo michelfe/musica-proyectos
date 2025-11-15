@@ -175,7 +175,9 @@ export default function ScheduleView({
         };
         
         try {
-          await onUpdateBlock(updatedBlock);
+          // Pass skipReload flag to prevent immediate page reload
+          await onUpdateBlock(updatedBlock, true);
+          toast.success('Bloque movido exitosamente');
         } catch (error) {
           console.error('Error updating block:', error);
           toast.error('Error al mover el bloque');
