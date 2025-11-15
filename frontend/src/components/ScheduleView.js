@@ -8,6 +8,7 @@ import {
 } from './ui/select';
 import { Edit2, Trash2, GripVertical } from 'lucide-react';
 import { Button } from './ui/button';
+import { toast } from 'sonner';
 import {
   DndContext,
   DragOverlay,
