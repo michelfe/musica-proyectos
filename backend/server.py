@@ -433,6 +433,56 @@ async def delete_schedule_block(block_id: str):
         raise HTTPException(status_code=404, detail="Schedule block not found")
     return {"message": "Schedule block deleted successfully"}
 
+# ==================== CONFLICTS ENDPOINT ====================
+
+@api_router.get("/conflicts")
+async def get_all_conflicts():
+    """Get all conflicts in the system"""
+    all_blocks = await db.schedule_blocks.find({}, {"_id": 0}).to_list(10000)
+    
+    conflicts_list = []
+    checked_pairs = set()
+    
+    for i, block1 in enumerate(all_blocks):
+        for block2 in all_blocks[i+1:]:
+            # Same cycle and day
+            if block1["cycle_id"] == block2["cycle_id"] and block1["day"] == block2["day"]:
+                # Check time overlap
+                if await check_time_overlap(
+                    block1["start_time"], block1["end_time"],
+                    block2["start_time"], block2["end_time"]
+                ):
+                    conflict_key = tuple(sorted([block1["id"], block2["id"]]))
+                    if conflict_key not in checked_pairs:
+                        checked_pairs.add(conflict_key)
+                        
+                        conflict_info = {
+                            "type": [],
+                            "block1": block1,
+                            "block2": block2,
+                            "day": block1["day"],
+                            "time_overlap": f"{max(block1['start_time'], block2['start_time'])} - {min(block1['end_time'], block2['end_time'])}"
+                        }
+                        
+                        # Check teacher conflict
+                        if block1["teacher_id"] == block2["teacher_id"]:
+                            conflict_info["type"].append("teacher")
+                            conflict_info["teacher_id"] = block1["teacher_id"]
+                        
+                        # Check classroom conflict
+                        if block1.get("classroom") and block2.get("classroom"):
+                            if block1["classroom"] == block2["classroom"]:
+                                conflict_info["type"].append("classroom")
+                                conflict_info["classroom"] = block1["classroom"]
+                        
+                        if conflict_info["type"]:
+                            conflicts_list.append(conflict_info)
+    
+    return {
+        "total_conflicts": len(conflicts_list),
+        "conflicts": conflicts_list
+    }
+
 # ==================== TIME SLOTS ENDPOINT ====================
 
 @api_router.get("/time-slots", response_model=List[TimeSlot])
