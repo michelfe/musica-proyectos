@@ -32,6 +32,17 @@ export default function ScheduleView({
   onDeleteBlock,
   onUpdateBlock
 }) {
+  const [activeId, setActiveId] = useState(null);
+  const [draggedBlock, setDraggedBlock] = useState(null);
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, {
+      activationConstraint: {
+        distance: 8,
+      },
+    })
+  );
+
   const selectedCycleData = cycles.find(c => c.id === selectedCycle);
   const cycleBlocks = scheduleBlocks.filter(block => block.cycle_id === selectedCycle);
 
