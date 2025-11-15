@@ -222,8 +222,6 @@ export default function ScheduleView({
     );
   };
 
-  const lunchSlot = timeSlots.find(slot => slot.is_lunch);
-
   if (cycles.length === 0) {
     return (
       <div className="text-center py-12" data-testid="no-cycles-message">
