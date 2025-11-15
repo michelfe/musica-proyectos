@@ -232,32 +232,39 @@ export default function ScheduleView({
   }
 
   return (
-    <div data-testid="schedule-view">
-      <div className="mb-6">
-        <label className="block text-sm font-medium text-slate-700 mb-2">Seleccionar Ciclo/Carrera</label>
-        <Select value={selectedCycle} onValueChange={setSelectedCycle}>
-          <SelectTrigger className="w-full max-w-md" data-testid="cycle-selector">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {cycles.map((cycle) => (
-              <SelectItem key={cycle.id} value={cycle.id}>
-                {cycle.name} - {cycle.career}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-
-      {selectedCycleData && (
-        <div className="mb-4 p-4 bg-blue-50 border border-blue-200 rounded-lg">
-          <h3 className="font-semibold text-blue-900">{selectedCycleData.name}</h3>
-          <p className="text-sm text-blue-700">{selectedCycleData.career}</p>
+    <DndContext
+      sensors={sensors}
+      collisionDetection={closestCenter}
+      onDragStart={handleDragStart}
+      onDragEnd={handleDragEnd}
+      onDragCancel={handleDragCancel}
+    >
+      <div data-testid="schedule-view">
+        <div className="mb-6">
+          <label className="block text-sm font-medium text-slate-700 mb-2">Seleccionar Ciclo/Carrera</label>
+          <Select value={selectedCycle} onValueChange={setSelectedCycle}>
+            <SelectTrigger className="w-full max-w-md" data-testid="cycle-selector">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {cycles.map((cycle) => (
+                <SelectItem key={cycle.id} value={cycle.id}>
+                  {cycle.name} - {cycle.career}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
-      )}
 
-      <div className="overflow-x-auto bg-white rounded-lg shadow">
-        <div className="schedule-grid" style={{ minWidth: '1200px' }}>
+        {selectedCycleData && (
+          <div className="mb-4 p-4 bg-blue-50 border border-blue-200 rounded-lg">
+            <h3 className="font-semibold text-blue-900">{selectedCycleData.name}</h3>
+            <p className="text-sm text-blue-700">{selectedCycleData.career}</p>
+          </div>
+        )}
+
+        <div className="overflow-x-auto bg-white rounded-lg shadow">
+          <div className="schedule-grid" style={{ minWidth: '1200px' }}>
           {/* Header Row */}
           <div className="schedule-header">Hora</div>
           {DAYS.map((day) => (
