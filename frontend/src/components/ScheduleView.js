@@ -370,6 +370,26 @@ export default function ScheduleView({
           ))}
         </div>
       </div>
+
+      <DragOverlay>
+        {activeId && draggedBlock ? (
+          <div
+            className="schedule-block"
+            style={{ 
+              backgroundColor: getCourse(draggedBlock.course_id)?.color || '#3b82f6',
+              color: '#ffffff',
+              padding: '6px',
+              borderRadius: '6px',
+              opacity: 0.9,
+              cursor: 'grabbing'
+            }}
+          >
+            <div className="block-course">{getCourse(draggedBlock.course_id)?.code}</div>
+            <div className="block-type">{draggedBlock.type}</div>
+          </div>
+        ) : null}
+      </DragOverlay>
     </div>
+    </DndContext>
   );
 }
