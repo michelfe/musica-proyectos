@@ -321,8 +321,12 @@ export default function ScheduleView({
                           >
                           <div className="flex items-start justify-between">
                             <div className="flex-1">
-                              <div className="block-course">{course?.code}</div>
+                              <div className="flex items-center gap-1">
+                                {!block.isPartial && <GripVertical className="w-3 h-3 opacity-50" />}
+                                <div className="block-course">{course?.code}</div>
+                              </div>
                               <div className="block-type">{block.type}</div>
+                              {block.isPartial && <div className="text-xs opacity-75">({block.partLabel})</div>}
                               <div className="block-teacher">{teacher?.name}</div>
                               {block.classroom && (
                                 <div className="block-teacher">{block.classroom}</div>
@@ -333,7 +337,10 @@ export default function ScheduleView({
                                 size="sm"
                                 variant="ghost"
                                 className="h-6 w-6 p-0 hover:bg-white/20"
-                                onClick={() => onEditBlock(block)}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onEditBlock(block.originalId ? scheduleBlocks.find(b => b.id === block.originalId) : block);
+                                }}
                                 data-testid={`edit-block-${block.id}`}
                               >
                                 <Edit2 className="w-3 h-3" />
@@ -342,7 +349,10 @@ export default function ScheduleView({
                                 size="sm"
                                 variant="ghost"
                                 className="h-6 w-6 p-0 hover:bg-white/20"
-                                onClick={() => onDeleteBlock(block.id)}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onDeleteBlock(block.originalId || block.id);
+                                }}
                                 data-testid={`delete-block-${block.id}`}
                               >
                                 <Trash2 className="w-3 h-3" />
@@ -350,9 +360,10 @@ export default function ScheduleView({
                             </div>
                           </div>
                         </div>
+                        </DraggableBlock>
                       );
                     })}
-                  </div>
+                  </DroppableCell>
                 );
               })}
             </React.Fragment>
