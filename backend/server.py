@@ -248,11 +248,100 @@ async def delete_cycle(cycle_id: str):
     await db.schedule_blocks.delete_many({"cycle_id": cycle_id})
     return {"message": "Cycle deleted successfully"}
 
+# ==================== CONFLICT DETECTION ====================
+
+async def check_time_overlap(start1: str, end1: str, start2: str, end2: str) -> bool:
+    """Check if two time ranges overlap"""
+    return start1 < end2 and end1 > start2
+
+async def check_conflicts(block_data: dict, exclude_block_id: str = None):
+    """
+    Check for schedule conflicts:
+    1. Same teacher at the same time
+    2. Same classroom at the same time
+    Returns dict with conflicts found
+    """
+    conflicts = {
+        "teacher_conflicts": [],
+        "classroom_conflicts": [],
+        "has_conflicts": False
+    }
+    
+    # Get all blocks for the same cycle and day
+    query = {
+        "cycle_id": block_data["cycle_id"],
+        "day": block_data["day"]
+    }
+    
+    # Exclude the current block if updating
+    if exclude_block_id:
+        query["id"] = {"$ne": exclude_block_id}
+    
+    existing_blocks = await db.schedule_blocks.find(query, {"_id": 0}).to_list(1000)
+    
+    for existing in existing_blocks:
+        # Check time overlap
+        if await check_time_overlap(
+            block_data["start_time"], 
+            block_data["end_time"],
+            existing["start_time"],
+            existing["end_time"]
+        ):
+            # Check teacher conflict
+            if block_data["teacher_id"] == existing["teacher_id"]:
+                conflicts["teacher_conflicts"].append({
+                    "block_id": existing["id"],
+                    "teacher_id": existing["teacher_id"],
+                    "time": f"{existing['start_time']}-{existing['end_time']}",
+                    "course_id": existing["course_id"]
+                })
+                conflicts["has_conflicts"] = True
+            
+            # Check classroom conflict
+            if block_data.get("classroom") and existing.get("classroom"):
+                if block_data["classroom"] == existing["classroom"]:
+                    conflicts["classroom_conflicts"].append({
+                        "block_id": existing["id"],
+                        "classroom": existing["classroom"],
+                        "time": f"{existing['start_time']}-{existing['end_time']}",
+                        "course_id": existing["course_id"],
+                        "teacher_id": existing["teacher_id"]
+                    })
+                    conflicts["has_conflicts"] = True
+    
+    return conflicts
+
 # ==================== SCHEDULE BLOCKS ENDPOINTS ====================
 
 @api_router.post("/schedule-blocks", response_model=ScheduleBlock)
 async def create_schedule_block(block: ScheduleBlockCreate):
-    block_obj = ScheduleBlock(**block.model_dump())
+    block_data = block.model_dump()
+    
+    # Check for conflicts
+    conflicts = await check_conflicts(block_data)
+    
+    if conflicts["has_conflicts"]:
+        error_messages = []
+        
+        if conflicts["teacher_conflicts"]:
+            error_messages.append(
+                f"Conflicto de docente: El docente ya tiene una clase programada en este horario"
+            )
+        
+        if conflicts["classroom_conflicts"]:
+            error_messages.append(
+                f"Conflicto de aula: El aula '{block_data.get('classroom')}' ya está ocupada en este horario"
+            )
+        
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "message": " | ".join(error_messages),
+                "conflicts": conflicts
+            }
+        )
+    
+    block_obj = ScheduleBlock(**block_data)
     doc = block_obj.model_dump()
     doc['created_at'] = doc['created_at'].isoformat()
     await db.schedule_blocks.insert_one(doc)
