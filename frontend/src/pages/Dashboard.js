@@ -158,32 +158,23 @@ export default function Dashboard() {
     }
   };
 
-  const handleSaveScheduleBlock = async (blockData, skipReload = false) => {
+  const handleSaveScheduleBlock = async (blockData) => {
     try {
-      // Check if blockData has an id (for drag and drop updates) or use editingItem
+      // Check if blockData has an id (for updates) or use editingItem
       const isUpdate = blockData.id || editingItem;
       const blockId = blockData.id || editingItem?.id;
       
       if (isUpdate && blockId) {
-        // Remove id from blockData for the API call
+        // Remove id and created_at from blockData for the API call
         const { id, created_at, ...updateData } = blockData;
         await axios.put(`${API}/schedule-blocks/${blockId}`, updateData);
-        
-        if (!skipReload) {
-          toast.success('Bloque actualizado exitosamente');
-          await loadData();
-        } else {
-          // For drag and drop, reload after a short delay to allow animation to complete
-          setTimeout(async () => {
-            await loadData();
-          }, 100);
-        }
+        toast.success('Bloque actualizado exitosamente');
       } else {
         await axios.post(`${API}/schedule-blocks`, blockData);
         toast.success('Bloque creado exitosamente');
-        await loadData();
       }
       
+      await loadData();
       setShowScheduleDialog(false);
       setEditingItem(null);
     } catch (error) {
