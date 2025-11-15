@@ -265,6 +265,7 @@ export default function ScheduleView({
 
   return (
     <DndContext
+      key={selectedCycle}
       sensors={sensors}
       collisionDetection={closestCenter}
       onDragStart={handleDragStart}
