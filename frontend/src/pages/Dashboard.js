@@ -342,7 +342,6 @@ export default function Dashboard() {
                   timeSlots={timeSlots}
                   onEditBlock={handleEditScheduleBlock}
                   onDeleteBlock={handleDeleteScheduleBlock}
-                  onUpdateBlock={handleSaveScheduleBlock}
                 />
               </TabsContent>
 
