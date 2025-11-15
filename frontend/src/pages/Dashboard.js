@@ -170,15 +170,12 @@ export default function Dashboard() {
         
         if (!skipReload) {
           toast.success('Bloque actualizado exitosamente');
-        }
-        
-        // Update local state immediately for drag and drop
-        if (skipReload) {
-          setScheduleBlocks(prev => 
-            prev.map(b => b.id === blockId ? { ...b, ...updateData } : b)
-          );
-        } else {
           await loadData();
+        } else {
+          // For drag and drop, reload after a short delay to allow animation to complete
+          setTimeout(async () => {
+            await loadData();
+          }, 100);
         }
       } else {
         await axios.post(`${API}/schedule-blocks`, blockData);
