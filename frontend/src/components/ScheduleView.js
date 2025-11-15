@@ -289,12 +289,13 @@ export default function ScheduleView({
                 const isMiddle = isBlockInMiddle(day, slot.start);
                 
                 return (
-                  <div 
-                    key={`${day}-${slot.start}`} 
+                  <DroppableCell
+                    key={`${day}-${slot.start}`}
+                    day={day}
+                    time={slot.start}
                     className={`schedule-cell ${
                       slot.is_lunch ? 'lunch-cell' : ''
                     } ${isMiddle ? 'pointer-events-none' : ''}`}
-                    data-testid={`cell-${day}-${slot.start}`}
                     style={{ position: 'relative' }}
                   >
                     {!isMiddle && blocks.map((block) => {
@@ -303,21 +304,21 @@ export default function ScheduleView({
                       const rowSpan = calculateBlockSpan(block);
                       
                       return (
-                        <div
-                          key={block.id}
-                          className="schedule-block group relative"
-                          style={{ 
-                            backgroundColor: course?.color || '#3b82f6',
-                            color: '#ffffff',
-                            position: 'absolute',
-                            top: 0,
-                            left: 0,
-                            right: 0,
-                            height: rowSpan > 1 ? `calc(${rowSpan * 100}% + ${(rowSpan - 1) * 1}px)` : '100%',
-                            zIndex: 1
-                          }}
-                          data-testid={`schedule-block-${block.id}`}
-                        >
+                        <DraggableBlock key={block.id} block={block}>
+                          <div
+                            className="schedule-block group relative"
+                            style={{ 
+                              backgroundColor: course?.color || '#3b82f6',
+                              color: '#ffffff',
+                              position: 'absolute',
+                              top: 0,
+                              left: 0,
+                              right: 0,
+                              height: rowSpan > 1 ? `calc(${rowSpan * 100}% + ${(rowSpan - 1) * 1}px)` : '100%',
+                              zIndex: 1
+                            }}
+                            data-testid={`schedule-block-${block.id}`}
+                          >
                           <div className="flex items-start justify-between">
                             <div className="flex-1">
                               <div className="block-course">{course?.code}</div>
