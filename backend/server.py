@@ -543,11 +543,16 @@ async def check_conflicts(block_data: dict, exclude_block_id: str = None):
         "has_conflicts": False
     }
     
-    # Get all blocks for the same cycle and day
-    query = {
-        "cycle_id": block_data["cycle_id"],
-        "day": block_data["day"]
-    }
+    # Build query - support both new structure (period_id, career_id, academic_cycle_id) and legacy (cycle_id)
+    query = {"day": block_data["day"]}
+    
+    # Use new structure if available, otherwise fall back to legacy
+    if block_data.get("period_id") and block_data.get("career_id") and block_data.get("academic_cycle_id"):
+        query["period_id"] = block_data["period_id"]
+        query["career_id"] = block_data["career_id"]
+        query["academic_cycle_id"] = block_data["academic_cycle_id"]
+    elif block_data.get("cycle_id"):
+        query["cycle_id"] = block_data["cycle_id"]
     
     # Exclude the current block if updating
     if exclude_block_id:
@@ -573,12 +578,15 @@ async def check_conflicts(block_data: dict, exclude_block_id: str = None):
                 })
                 conflicts["has_conflicts"] = True
             
-            # Check classroom conflict
-            if block_data.get("classroom") and existing.get("classroom"):
-                if block_data["classroom"] == existing["classroom"]:
+            # Check classroom conflict - support both new (classroom_id) and legacy (classroom string)
+            block_classroom = block_data.get("classroom_id") or block_data.get("classroom")
+            existing_classroom = existing.get("classroom_id") or existing.get("classroom")
+            
+            if block_classroom and existing_classroom:
+                if block_classroom == existing_classroom:
                     conflicts["classroom_conflicts"].append({
                         "block_id": existing["id"],
-                        "classroom": existing["classroom"],
+                        "classroom": existing_classroom,
                         "time": f"{existing['start_time']}-{existing['end_time']}",
                         "course_id": existing["course_id"],
                         "teacher_id": existing["teacher_id"]
