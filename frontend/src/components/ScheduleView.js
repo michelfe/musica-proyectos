@@ -165,6 +165,10 @@ export default function ScheduleView({
   const handleDragEnd = async (event) => {
     const { active, over } = event;
     
+    // Clear drag state immediately to prevent React errors
+    setActiveId(null);
+    setDraggedBlock(null);
+    
     if (over && active.id !== over.id) {
       const [day, time] = over.id.split('_');
       const blockToMove = cycleBlocks.find(b => b.id === active.id);
@@ -192,7 +196,7 @@ export default function ScheduleView({
         };
         
         try {
-          // Pass skipReload flag to prevent immediate page reload
+          // Pass skipReload flag to allow delayed reload
           await onUpdateBlock(updatedBlock, true);
           toast.success('Bloque movido exitosamente');
         } catch (error) {
@@ -201,9 +205,6 @@ export default function ScheduleView({
         }
       }
     }
-    
-    setActiveId(null);
-    setDraggedBlock(null);
   };
 
   const handleDragCancel = () => {
