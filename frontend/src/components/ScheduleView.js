@@ -57,7 +57,14 @@ export default function ScheduleView({
   // Check if a block crosses lunch time
   const blockCrossesLunch = (block) => {
     if (!lunchSlot) return false;
-    return block.start_time < lunchSlot.start && block.end_time > lunchSlot.end;
+    // Check if block overlaps with lunch time (not just crosses it completely)
+    const blockStart = block.start_time;
+    const blockEnd = block.end_time;
+    const lunchStart = lunchSlot.start;
+    const lunchEnd = lunchSlot.end;
+    
+    // Block crosses lunch if it starts before lunch ends AND ends after lunch starts
+    return blockStart < lunchEnd && blockEnd > lunchStart;
   };
 
   // Split blocks that cross lunch into two parts
@@ -65,23 +72,33 @@ export default function ScheduleView({
     const result = [];
     blocks.forEach(block => {
       if (blockCrossesLunch(block)) {
-        // Create two separate visual blocks
-        result.push({
-          ...block,
-          id: block.id + '_before_lunch',
-          originalId: block.id,
-          end_time: lunchSlot.start,
-          isPartial: true,
-          partLabel: 'antes almuerzo'
-        });
-        result.push({
-          ...block,
-          id: block.id + '_after_lunch',
-          originalId: block.id,
-          start_time: lunchSlot.end,
-          isPartial: true,
-          partLabel: 'después almuerzo'
-        });
+        // Only show the parts that don't overlap with lunch
+        const lunchStart = lunchSlot.start;
+        const lunchEnd = lunchSlot.end;
+        
+        // Part before lunch (if it starts before lunch)
+        if (block.start_time < lunchStart) {
+          result.push({
+            ...block,
+            id: block.id + '_before_lunch',
+            originalId: block.id,
+            end_time: lunchStart,
+            isPartial: true,
+            partLabel: 'antes almuerzo'
+          });
+        }
+        
+        // Part after lunch (if it ends after lunch)
+        if (block.end_time > lunchEnd) {
+          result.push({
+            ...block,
+            id: block.id + '_after_lunch',
+            originalId: block.id,
+            start_time: lunchEnd,
+            isPartial: true,
+            partLabel: 'después almuerzo'
+          });
+        }
       } else {
         result.push(block);
       }
