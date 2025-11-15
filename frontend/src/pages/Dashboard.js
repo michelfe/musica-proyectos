@@ -12,6 +12,7 @@ import TeacherDialog from '../components/TeacherDialog';
 import CycleDialog from '../components/CycleDialog';
 import ScheduleBlockDialog from '../components/ScheduleBlockDialog';
 import Sidebar from '../components/Sidebar';
+import ConflictsView from '../components/ConflictsView';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
