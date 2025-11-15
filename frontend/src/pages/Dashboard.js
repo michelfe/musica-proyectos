@@ -159,8 +159,14 @@ export default function Dashboard() {
 
   const handleSaveScheduleBlock = async (blockData) => {
     try {
-      if (editingItem) {
-        await axios.put(`${API}/schedule-blocks/${editingItem.id}`, blockData);
+      // Check if blockData has an id (for drag and drop updates) or use editingItem
+      const isUpdate = blockData.id || editingItem;
+      const blockId = blockData.id || editingItem?.id;
+      
+      if (isUpdate && blockId) {
+        // Remove id from blockData for the API call
+        const { id, created_at, ...updateData } = blockData;
+        await axios.put(`${API}/schedule-blocks/${blockId}`, updateData);
         toast.success('Bloque actualizado exitosamente');
       } else {
         await axios.post(`${API}/schedule-blocks`, blockData);
