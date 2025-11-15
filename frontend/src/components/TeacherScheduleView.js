@@ -28,6 +28,28 @@ export default function TeacherScheduleView({
   const getCourse = (courseId) => courses.find(c => c.id === courseId);
   const getCycle = (cycleId) => cycles.find(c => c.id === cycleId);
 
+  // Filter only non-break slots for display
+  const displaySlots = timeSlots.filter(slot => !slot.is_break);
+
+  // Calculate how many slots a block spans
+  const calculateBlockSpan = (block) => {
+    const startIdx = displaySlots.findIndex(slot => slot.start === block.start_time);
+    const endIdx = displaySlots.findIndex(slot => slot.end === block.end_time);
+    if (startIdx === -1 || endIdx === -1) return 1;
+    return endIdx - startIdx + 1;
+  };
+
+  // Check if a block is in the middle of another block (should be hidden)
+  const isBlockInMiddle = (day, time) => {
+    return teacherBlocks.some(block => {
+      if (block.day !== day || block.start_time === time) return false;
+      const startIdx = displaySlots.findIndex(slot => slot.start === block.start_time);
+      const endIdx = displaySlots.findIndex(slot => slot.end === block.end_time);
+      const currentIdx = displaySlots.findIndex(slot => slot.start === time);
+      return currentIdx > startIdx && currentIdx <= endIdx;
+    });
+  };
+
   const getBlocksForSlot = (day, time) => {
     return teacherBlocks.filter(block => 
       block.day === day && block.start_time === time
