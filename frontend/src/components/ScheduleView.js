@@ -181,6 +181,45 @@ export default function ScheduleView({
     setActiveId(null);
     setDraggedBlock(null);
   };
+
+  // Draggable Block Component
+  const DraggableBlock = ({ block, children }) => {
+    const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
+      id: block.originalId || block.id,
+      disabled: block.isPartial // Don't allow dragging partial blocks
+    });
+
+    const style = transform ? {
+      transform: `translate3d(${transform.x}px, ${transform.y}px, 0)`,
+      opacity: isDragging ? 0.5 : 1,
+      cursor: block.isPartial ? 'default' : 'move'
+    } : {
+      cursor: block.isPartial ? 'default' : 'move'
+    };
+
+    return (
+      <div ref={setNodeRef} style={style} {...listeners} {...attributes}>
+        {children}
+      </div>
+    );
+  };
+
+  // Droppable Cell Component
+  const DroppableCell = ({ day, time, children, className }) => {
+    const { setNodeRef, isOver } = useDroppable({
+      id: `${day}_${time}`
+    });
+
+    return (
+      <div 
+        ref={setNodeRef}
+        className={`${className} ${isOver ? 'bg-blue-50 border-2 border-blue-400' : ''}`}
+      >
+        {children}
+      </div>
+    );
+  };
+
   const lunchSlot = timeSlots.find(slot => slot.is_lunch);
 
   if (cycles.length === 0) {
