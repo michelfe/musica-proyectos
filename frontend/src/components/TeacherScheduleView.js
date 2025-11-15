@@ -97,7 +97,6 @@ export default function TeacherScheduleView({
                   <div 
                     key={`${day}-${slot.start}`} 
                     className={`schedule-cell ${
-                      slot.is_break ? 'break-cell' : 
                       slot.is_lunch ? 'lunch-cell' : ''
                     }`}
                     data-testid={`teacher-cell-${day}-${slot.start}`}
