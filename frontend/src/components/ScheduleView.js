@@ -360,7 +360,7 @@ export default function ScheduleView({
                           <div className="flex items-start justify-between">
                             <div className="flex-1">
                               <div className="flex items-center gap-1">
-                                {!block.isPartial && <GripVertical className="w-3 h-3 opacity-50" />}
+                                <GripVertical className="w-3 h-3 opacity-50" />
                                 <div className="block-course">{course?.code}</div>
                               </div>
                               <div className="block-type">{block.type}</div>
