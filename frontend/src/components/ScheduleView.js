@@ -335,6 +335,12 @@ export default function ScheduleView({
                       const teacher = getTeacher(block.teacher_id);
                       const rowSpan = calculateBlockSpan(block);
                       
+                      // Hide block if it's being dragged
+                      const blockIdToCheck = block.isPartial ? block.originalId : block.id;
+                      const isBeingDragged = activeId === blockIdToCheck;
+                      
+                      if (isBeingDragged) return null;
+                      
                       return (
                         <DraggableBlock key={block.id} block={block}>
                           <div
