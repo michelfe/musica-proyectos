@@ -205,7 +205,7 @@ export default function ScheduleView({
   };
 
   // Droppable Cell Component
-  const DroppableCell = ({ day, time, children, className }) => {
+  const DroppableCell = ({ day, time, children, className, style }) => {
     const { setNodeRef, isOver } = useDroppable({
       id: `${day}_${time}`
     });
@@ -214,6 +214,8 @@ export default function ScheduleView({
       <div 
         ref={setNodeRef}
         className={`${className} ${isOver ? 'bg-blue-50 border-2 border-blue-400' : ''}`}
+        style={style}
+        data-testid={`cell-${day}-${time}`}
       >
         {children}
       </div>
