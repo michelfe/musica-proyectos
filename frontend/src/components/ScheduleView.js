@@ -138,38 +138,47 @@ export default function ScheduleView({
   // Drag and drop handlers
   const handleDragStart = (event) => {
     const blockId = event.active.id;
-    const block = splitCycleBlocks.find(b => b.id === blockId || b.originalId === blockId);
+    // Find the original block (not split)
+    const block = cycleBlocks.find(b => b.id === blockId);
     setActiveId(blockId);
     setDraggedBlock(block);
   };
 
-  const handleDragEnd = (event) => {
+  const handleDragEnd = async (event) => {
     const { active, over } = event;
     
     if (over && active.id !== over.id) {
       const [day, time] = over.id.split('_');
-      const blockToMove = splitCycleBlocks.find(b => b.id === active.id || b.originalId === active.id);
+      const blockToMove = cycleBlocks.find(b => b.id === active.id);
       
-      if (blockToMove && !blockToMove.isPartial) {
+      if (blockToMove) {
         // Calculate time difference to maintain block duration
         const startIdx = displaySlots.findIndex(slot => slot.start === blockToMove.start_time);
-        const endIdx = displaySlots.findIndex(slot => slot.end === blockToMove.end_time) || 
-                      displaySlots.findIndex((slot, idx) => {
-                        const nextSlot = displaySlots[idx + 1];
-                        return slot.end <= blockToMove.end_time && (!nextSlot || nextSlot.start >= blockToMove.end_time);
-                      });
+        let endIdx = displaySlots.findIndex(slot => slot.end === blockToMove.end_time);
+        if (endIdx === -1) {
+          endIdx = displaySlots.findIndex((slot, idx) => {
+            const nextSlot = displaySlots[idx + 1];
+            return slot.end <= blockToMove.end_time && (!nextSlot || nextSlot.start >= blockToMove.end_time);
+          });
+        }
         const duration = endIdx - startIdx + 1;
         
         const newStartIdx = displaySlots.findIndex(slot => slot.start === time);
         const newEndIdx = Math.min(newStartIdx + duration - 1, displaySlots.length - 1);
         
         const updatedBlock = {
+          ...blockToMove,
           day: day,
-          start_time: displaySlots[newStartIdx].start,
-          end_time: displaySlots[newEndIdx].end
+          start_time: displaySlots[newStartIdx]?.start || time,
+          end_time: displaySlots[newEndIdx]?.end || displaySlots[newStartIdx]?.end || time
         };
         
-        onUpdateBlock(blockToMove.originalId || blockToMove.id, updatedBlock);
+        try {
+          await onUpdateBlock(updatedBlock);
+        } catch (error) {
+          console.error('Error updating block:', error);
+          toast.error('Error al mover el bloque');
+        }
       }
     }
     
