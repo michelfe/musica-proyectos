@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import {
   Select,
   SelectContent,
@@ -6,18 +6,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from './ui/select';
-import { Edit2, Trash2, GripVertical } from 'lucide-react';
+import { Edit2, Trash2 } from 'lucide-react';
 import { Button } from './ui/button';
-import { toast } from 'sonner';
-import {
-  DndContext,
-  DragOverlay,
-  closestCenter,
-  PointerSensor,
-  useSensor,
-  useSensors,
-} from '@dnd-kit/core';
-import { useDraggable, useDroppable } from '@dnd-kit/core';
 
 const DAYS = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
 
@@ -30,20 +20,8 @@ export default function ScheduleView({
   teachers,
   timeSlots,
   onEditBlock,
-  onDeleteBlock,
-  onUpdateBlock
+  onDeleteBlock
 }) {
-  const [activeId, setActiveId] = useState(null);
-  const [draggedBlock, setDraggedBlock] = useState(null);
-
-  const sensors = useSensors(
-    useSensor(PointerSensor, {
-      activationConstraint: {
-        distance: 8,
-      },
-    })
-  );
-
   const selectedCycleData = cycles.find(c => c.id === selectedCycle);
   const cycleBlocks = scheduleBlocks.filter(block => block.cycle_id === selectedCycle);
 
@@ -57,13 +35,10 @@ export default function ScheduleView({
   // Check if a block crosses lunch time
   const blockCrossesLunch = (block) => {
     if (!lunchSlot) return false;
-    // Check if block overlaps with lunch time (not just crosses it completely)
     const blockStart = block.start_time;
     const blockEnd = block.end_time;
     const lunchStart = lunchSlot.start;
     const lunchEnd = lunchSlot.end;
-    
-    // Block crosses lunch if it starts before lunch ends AND ends after lunch starts
     return blockStart < lunchEnd && blockEnd > lunchStart;
   };
 
@@ -72,11 +47,9 @@ export default function ScheduleView({
     const result = [];
     blocks.forEach(block => {
       if (blockCrossesLunch(block)) {
-        // Only show the parts that don't overlap with lunch
         const lunchStart = lunchSlot.start;
         const lunchEnd = lunchSlot.end;
         
-        // Part before lunch (if it starts before lunch)
         if (block.start_time < lunchStart) {
           result.push({
             ...block,
@@ -88,7 +61,6 @@ export default function ScheduleView({
           });
         }
         
-        // Part after lunch (if it ends after lunch)
         if (block.end_time > lunchEnd) {
           result.push({
             ...block,
@@ -106,16 +78,13 @@ export default function ScheduleView({
     return result;
   };
 
-  // Apply split to all blocks
   const splitCycleBlocks = splitBlocksForLunch(cycleBlocks);
 
   // Calculate how many slots a block spans
   const calculateBlockSpan = (block) => {
     const startIdx = displaySlots.findIndex(slot => slot.start === block.start_time);
-    // Find the slot where the block ends (the slot that starts at or before block.end_time and ends at or after)
     let endIdx = displaySlots.findIndex(slot => slot.end === block.end_time);
     
-    // If exact match not found, find the slot that contains the end time
     if (endIdx === -1) {
       endIdx = displaySlots.findIndex((slot, idx) => {
         const nextSlot = displaySlots[idx + 1];
@@ -150,111 +119,6 @@ export default function ScheduleView({
     );
   };
 
-  const academicSlots = timeSlots.filter(slot => !slot.is_break && !slot.is_lunch);
-  const breakSlots = timeSlots.filter(slot => slot.is_break);
-
-  // Drag and drop handlers
-  const handleDragStart = (event) => {
-    const blockId = event.active.id;
-    // Find the original block (not split)
-    const block = cycleBlocks.find(b => b.id === blockId);
-    setActiveId(blockId);
-    setDraggedBlock(block);
-  };
-
-  const handleDragEnd = async (event) => {
-    const { active, over } = event;
-    
-    // Clear drag state immediately to prevent React errors
-    setActiveId(null);
-    setDraggedBlock(null);
-    
-    if (over && active.id !== over.id) {
-      const [day, time] = over.id.split('_');
-      const blockToMove = cycleBlocks.find(b => b.id === active.id);
-      
-      if (blockToMove) {
-        // Calculate time difference to maintain block duration
-        const startIdx = displaySlots.findIndex(slot => slot.start === blockToMove.start_time);
-        let endIdx = displaySlots.findIndex(slot => slot.end === blockToMove.end_time);
-        if (endIdx === -1) {
-          endIdx = displaySlots.findIndex((slot, idx) => {
-            const nextSlot = displaySlots[idx + 1];
-            return slot.end <= blockToMove.end_time && (!nextSlot || nextSlot.start >= blockToMove.end_time);
-          });
-        }
-        const duration = endIdx - startIdx + 1;
-        
-        const newStartIdx = displaySlots.findIndex(slot => slot.start === time);
-        const newEndIdx = Math.min(newStartIdx + duration - 1, displaySlots.length - 1);
-        
-        const updatedBlock = {
-          ...blockToMove,
-          day: day,
-          start_time: displaySlots[newStartIdx]?.start || time,
-          end_time: displaySlots[newEndIdx]?.end || displaySlots[newStartIdx]?.end || time
-        };
-        
-        try {
-          // Pass skipReload flag to allow delayed reload
-          await onUpdateBlock(updatedBlock, true);
-          toast.success('Bloque movido exitosamente');
-        } catch (error) {
-          console.error('Error updating block:', error);
-          toast.error('Error al mover el bloque');
-        }
-      }
-    }
-  };
-
-  const handleDragCancel = () => {
-    setActiveId(null);
-    setDraggedBlock(null);
-  };
-
-  // Draggable Block Component  
-  const DraggableBlock = ({ block, children }) => {
-    // Use originalId for partial blocks, regular id for complete blocks
-    const blockId = block.isPartial ? block.originalId : block.id;
-    
-    const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
-      id: blockId,
-      disabled: false // Always allow dragging
-    });
-
-    const style = transform ? {
-      transform: `translate3d(${transform.x}px, ${transform.y}px, 0)`,
-      opacity: isDragging ? 0.5 : 1,
-      cursor: 'grab'
-    } : {
-      cursor: 'grab'
-    };
-
-    return (
-      <div ref={setNodeRef} style={style} {...listeners} {...attributes}>
-        {children}
-      </div>
-    );
-  };
-
-  // Droppable Cell Component
-  const DroppableCell = ({ day, time, children, className, style }) => {
-    const { setNodeRef, isOver } = useDroppable({
-      id: `${day}_${time}`
-    });
-
-    return (
-      <div 
-        ref={setNodeRef}
-        className={`${className} ${isOver ? 'bg-blue-50 border-2 border-blue-400' : ''}`}
-        style={style}
-        data-testid={`cell-${day}-${time}`}
-      >
-        {children}
-      </div>
-    );
-  };
-
   if (cycles.length === 0) {
     return (
       <div className="text-center py-12" data-testid="no-cycles-message">
@@ -265,40 +129,32 @@ export default function ScheduleView({
   }
 
   return (
-    <DndContext
-      key={selectedCycle}
-      sensors={sensors}
-      collisionDetection={closestCenter}
-      onDragStart={handleDragStart}
-      onDragEnd={handleDragEnd}
-      onDragCancel={handleDragCancel}
-    >
-      <div data-testid="schedule-view">
-        <div className="mb-6">
-          <label className="block text-sm font-medium text-slate-700 mb-2">Seleccionar Ciclo/Carrera</label>
-          <Select value={selectedCycle} onValueChange={setSelectedCycle}>
-            <SelectTrigger className="w-full max-w-md" data-testid="cycle-selector">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {cycles.map((cycle) => (
-                <SelectItem key={cycle.id} value={cycle.id}>
-                  {cycle.name} - {cycle.career}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+    <div data-testid="schedule-view">
+      <div className="mb-6">
+        <label className="block text-sm font-medium text-slate-700 mb-2">Seleccionar Ciclo/Carrera</label>
+        <Select value={selectedCycle} onValueChange={setSelectedCycle}>
+          <SelectTrigger className="w-full max-w-md" data-testid="cycle-selector">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {cycles.map((cycle) => (
+              <SelectItem key={cycle.id} value={cycle.id}>
+                {cycle.name} - {cycle.career}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      {selectedCycleData && (
+        <div className="mb-4 p-4 bg-blue-50 border border-blue-200 rounded-lg">
+          <h3 className="font-semibold text-blue-900">{selectedCycleData.name}</h3>
+          <p className="text-sm text-blue-700">{selectedCycleData.career}</p>
         </div>
+      )}
 
-        {selectedCycleData && (
-          <div className="mb-4 p-4 bg-blue-50 border border-blue-200 rounded-lg">
-            <h3 className="font-semibold text-blue-900">{selectedCycleData.name}</h3>
-            <p className="text-sm text-blue-700">{selectedCycleData.career}</p>
-          </div>
-        )}
-
-        <div className="overflow-x-auto bg-white rounded-lg shadow">
-          <div className="schedule-grid" style={{ minWidth: '1200px' }}>
+      <div className="overflow-x-auto bg-white rounded-lg shadow">
+        <div className="schedule-grid" style={{ minWidth: '1200px' }}>
           {/* Header Row */}
           <div className="schedule-header">Hora</div>
           {DAYS.map((day) => (
@@ -308,8 +164,8 @@ export default function ScheduleView({
           ))}
 
           {/* Time Slots */}
-          {timeSlots.filter(slot => !slot.is_break).map((slot, idx) => (
-            <React.Fragment key={idx}>
+          {displaySlots.map((slot, idx) => (
+            <React.Fragment key={`slot-${idx}`}>
               <div className={`time-cell ${
                 slot.is_lunch ? 'lunch-cell' : ''
               }`}>
@@ -323,13 +179,12 @@ export default function ScheduleView({
                 const isMiddle = isBlockInMiddle(day, slot.start);
                 
                 return (
-                  <DroppableCell
+                  <div 
                     key={`${day}-${slot.start}`}
-                    day={day}
-                    time={slot.start}
                     className={`schedule-cell ${
                       slot.is_lunch ? 'lunch-cell' : ''
                     } ${isMiddle ? 'pointer-events-none' : ''}`}
+                    data-testid={`cell-${day}-${slot.start}`}
                     style={{ position: 'relative' }}
                   >
                     {!isMiddle && blocks.map((block) => {
@@ -337,34 +192,25 @@ export default function ScheduleView({
                       const teacher = getTeacher(block.teacher_id);
                       const rowSpan = calculateBlockSpan(block);
                       
-                      // Hide block if it's being dragged
-                      const blockIdToCheck = block.isPartial ? block.originalId : block.id;
-                      const isBeingDragged = activeId === blockIdToCheck;
-                      
-                      if (isBeingDragged) return null;
-                      
                       return (
-                        <DraggableBlock key={block.id} block={block}>
-                          <div
-                            className="schedule-block group relative"
-                            style={{ 
-                              backgroundColor: course?.color || '#3b82f6',
-                              color: '#ffffff',
-                              position: 'absolute',
-                              top: 0,
-                              left: 0,
-                              right: 0,
-                              height: rowSpan > 1 ? `calc(${rowSpan * 100}% + ${(rowSpan - 1) * 1}px)` : '100%',
-                              zIndex: 1
-                            }}
-                            data-testid={`schedule-block-${block.id}`}
-                          >
+                        <div
+                          key={block.id}
+                          className="schedule-block group relative"
+                          style={{ 
+                            backgroundColor: course?.color || '#3b82f6',
+                            color: '#ffffff',
+                            position: 'absolute',
+                            top: 0,
+                            left: 0,
+                            right: 0,
+                            height: rowSpan > 1 ? `calc(${rowSpan * 100}% + ${(rowSpan - 1) * 1}px)` : '100%',
+                            zIndex: 1
+                          }}
+                          data-testid={`schedule-block-${block.id}`}
+                        >
                           <div className="flex items-start justify-between">
                             <div className="flex-1">
-                              <div className="flex items-center gap-1">
-                                <GripVertical className="w-3 h-3 opacity-50" />
-                                <div className="block-course">{course?.code}</div>
-                              </div>
+                              <div className="block-course">{course?.code}</div>
                               <div className="block-type">{block.type}</div>
                               {block.isPartial && <div className="text-xs opacity-75">({block.partLabel})</div>}
                               <div className="block-teacher">{teacher?.name}</div>
@@ -379,7 +225,10 @@ export default function ScheduleView({
                                 className="h-6 w-6 p-0 hover:bg-white/20"
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  onEditBlock(block.originalId ? scheduleBlocks.find(b => b.id === block.originalId) : block);
+                                  const originalBlock = block.originalId 
+                                    ? scheduleBlocks.find(b => b.id === block.originalId) 
+                                    : block;
+                                  onEditBlock(originalBlock);
                                 }}
                                 data-testid={`edit-block-${block.id}`}
                               >
@@ -400,36 +249,15 @@ export default function ScheduleView({
                             </div>
                           </div>
                         </div>
-                        </DraggableBlock>
                       );
                     })}
-                  </DroppableCell>
+                  </div>
                 );
               })}
             </React.Fragment>
           ))}
         </div>
       </div>
-
-      <DragOverlay>
-        {activeId && draggedBlock ? (
-          <div
-            className="schedule-block"
-            style={{ 
-              backgroundColor: getCourse(draggedBlock.course_id)?.color || '#3b82f6',
-              color: '#ffffff',
-              padding: '6px',
-              borderRadius: '6px',
-              opacity: 0.9,
-              cursor: 'grabbing'
-            }}
-          >
-            <div className="block-course">{getCourse(draggedBlock.course_id)?.code}</div>
-            <div className="block-type">{draggedBlock.type}</div>
-          </div>
-        ) : null}
-      </DragOverlay>
     </div>
-    </DndContext>
   );
 }
