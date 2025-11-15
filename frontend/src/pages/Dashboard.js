@@ -294,7 +294,7 @@ export default function Dashboard() {
             </div>
 
             <Tabs defaultValue="cycles" className="w-full">
-              <TabsList className="grid w-full grid-cols-3 bg-slate-100 p-1 rounded-lg" data-testid="schedule-tabs">
+              <TabsList className="grid w-full grid-cols-4 bg-slate-100 p-1 rounded-lg" data-testid="schedule-tabs">
                 <TabsTrigger 
                   value="cycles" 
                   className="flex items-center gap-2 data-[state=active]:bg-white data-[state=active]:shadow-sm"
@@ -318,6 +318,16 @@ export default function Dashboard() {
                 >
                   <BookOpen className="w-4 h-4" />
                   Vista Excel
+                </TabsTrigger>
+                <TabsTrigger 
+                  value="conflicts" 
+                  className="flex items-center gap-2 data-[state=active]:bg-white data-[state=active]:shadow-sm"
+                  data-testid="conflicts-tab"
+                >
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                  </svg>
+                  Conflictos
                 </TabsTrigger>
               </TabsList>
 
