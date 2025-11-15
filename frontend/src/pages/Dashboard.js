@@ -369,6 +369,14 @@ export default function Dashboard() {
                   timeSlots={timeSlots}
                 />
               </TabsContent>
+
+              <TabsContent value="conflicts" className="mt-6">
+                <ConflictsView
+                  courses={courses}
+                  teachers={teachers}
+                  cycles={cycles}
+                />
+              </TabsContent>
             </Tabs>
           </div>
         </div>
