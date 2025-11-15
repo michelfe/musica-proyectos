@@ -55,7 +55,13 @@ export default function ScheduleView({
     return cycleBlocks.some(block => {
       if (block.day !== day || block.start_time === time) return false;
       const startIdx = displaySlots.findIndex(slot => slot.start === block.start_time);
-      const endIdx = displaySlots.findIndex(slot => slot.end === block.end_time);
+      let endIdx = displaySlots.findIndex(slot => slot.end === block.end_time);
+      if (endIdx === -1) {
+        endIdx = displaySlots.findIndex((slot, idx) => {
+          const nextSlot = displaySlots[idx + 1];
+          return slot.end <= block.end_time && (!nextSlot || nextSlot.start >= block.end_time);
+        });
+      }
       const currentIdx = displaySlots.findIndex(slot => slot.start === time);
       return currentIdx > startIdx && currentIdx <= endIdx;
     });
