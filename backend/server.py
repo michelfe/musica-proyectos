@@ -197,6 +197,194 @@ class TimeSlot(BaseModel):
     is_break: bool = False
     is_lunch: bool = False
 
+# ==================== ACADEMIC PERIODS ENDPOINTS ====================
+
+@api_router.post("/periods", response_model=AcademicPeriod)
+async def create_period(period: AcademicPeriodCreate):
+    period_obj = AcademicPeriod(**period.model_dump())
+    doc = period_obj.model_dump()
+    doc['created_at'] = doc['created_at'].isoformat()
+    await db.periods.insert_one(doc)
+    return period_obj
+
+@api_router.get("/periods", response_model=List[AcademicPeriod])
+async def get_periods():
+    periods = await db.periods.find({}, {"_id": 0}).to_list(1000)
+    for period in periods:
+        if isinstance(period['created_at'], str):
+            period['created_at'] = datetime.fromisoformat(period['created_at'])
+    return periods
+
+@api_router.get("/periods/{period_id}", response_model=AcademicPeriod)
+async def get_period(period_id: str):
+    period = await db.periods.find_one({"id": period_id}, {"_id": 0})
+    if not period:
+        raise HTTPException(status_code=404, detail="Period not found")
+    if isinstance(period['created_at'], str):
+        period['created_at'] = datetime.fromisoformat(period['created_at'])
+    return period
+
+@api_router.put("/periods/{period_id}", response_model=AcademicPeriod)
+async def update_period(period_id: str, period: AcademicPeriodCreate):
+    updated_data = period.model_dump()
+    result = await db.periods.update_one(
+        {"id": period_id},
+        {"$set": updated_data}
+    )
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Period not found")
+    return await get_period(period_id)
+
+@api_router.delete("/periods/{period_id}")
+async def delete_period(period_id: str):
+    result = await db.periods.delete_one({"id": period_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Period not found")
+    return {"message": "Period deleted successfully"}
+
+# ==================== CAREERS ENDPOINTS ====================
+
+@api_router.post("/careers", response_model=Career)
+async def create_career(career: CareerCreate):
+    career_obj = Career(**career.model_dump())
+    doc = career_obj.model_dump()
+    doc['created_at'] = doc['created_at'].isoformat()
+    await db.careers.insert_one(doc)
+    return career_obj
+
+@api_router.get("/careers", response_model=List[Career])
+async def get_careers():
+    careers = await db.careers.find({}, {"_id": 0}).to_list(1000)
+    for career in careers:
+        if isinstance(career['created_at'], str):
+            career['created_at'] = datetime.fromisoformat(career['created_at'])
+    return careers
+
+@api_router.get("/careers/{career_id}", response_model=Career)
+async def get_career(career_id: str):
+    career = await db.careers.find_one({"id": career_id}, {"_id": 0})
+    if not career:
+        raise HTTPException(status_code=404, detail="Career not found")
+    if isinstance(career['created_at'], str):
+        career['created_at'] = datetime.fromisoformat(career['created_at'])
+    return career
+
+@api_router.put("/careers/{career_id}", response_model=Career)
+async def update_career(career_id: str, career: CareerCreate):
+    updated_data = career.model_dump()
+    result = await db.careers.update_one(
+        {"id": career_id},
+        {"$set": updated_data}
+    )
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Career not found")
+    return await get_career(career_id)
+
+@api_router.delete("/careers/{career_id}")
+async def delete_career(career_id: str):
+    result = await db.careers.delete_one({"id": career_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Career not found")
+    return {"message": "Career deleted successfully"}
+
+# ==================== ACADEMIC CYCLES ENDPOINTS ====================
+
+@api_router.post("/academic-cycles", response_model=AcademicCycle)
+async def create_academic_cycle(cycle: AcademicCycleCreate):
+    cycle_obj = AcademicCycle(**cycle.model_dump())
+    doc = cycle_obj.model_dump()
+    doc['created_at'] = doc['created_at'].isoformat()
+    await db.academic_cycles.insert_one(doc)
+    return cycle_obj
+
+@api_router.get("/academic-cycles", response_model=List[AcademicCycle])
+async def get_academic_cycles():
+    cycles = await db.academic_cycles.find({}, {"_id": 0}).to_list(1000)
+    for cycle in cycles:
+        if isinstance(cycle['created_at'], str):
+            cycle['created_at'] = datetime.fromisoformat(cycle['created_at'])
+    return cycles
+
+@api_router.get("/academic-cycles/by-career/{career_id}", response_model=List[AcademicCycle])
+async def get_academic_cycles_by_career(career_id: str):
+    cycles = await db.academic_cycles.find({"career_id": career_id}, {"_id": 0}).to_list(1000)
+    for cycle in cycles:
+        if isinstance(cycle['created_at'], str):
+            cycle['created_at'] = datetime.fromisoformat(cycle['created_at'])
+    return cycles
+
+@api_router.get("/academic-cycles/{cycle_id}", response_model=AcademicCycle)
+async def get_academic_cycle(cycle_id: str):
+    cycle = await db.academic_cycles.find_one({"id": cycle_id}, {"_id": 0})
+    if not cycle:
+        raise HTTPException(status_code=404, detail="Academic cycle not found")
+    if isinstance(cycle['created_at'], str):
+        cycle['created_at'] = datetime.fromisoformat(cycle['created_at'])
+    return cycle
+
+@api_router.put("/academic-cycles/{cycle_id}", response_model=AcademicCycle)
+async def update_academic_cycle(cycle_id: str, cycle: AcademicCycleCreate):
+    updated_data = cycle.model_dump()
+    result = await db.academic_cycles.update_one(
+        {"id": cycle_id},
+        {"$set": updated_data}
+    )
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Academic cycle not found")
+    return await get_academic_cycle(cycle_id)
+
+@api_router.delete("/academic-cycles/{cycle_id}")
+async def delete_academic_cycle(cycle_id: str):
+    result = await db.academic_cycles.delete_one({"id": cycle_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Academic cycle not found")
+    return {"message": "Academic cycle deleted successfully"}
+
+# ==================== CLASSROOMS ENDPOINTS ====================
+
+@api_router.post("/classrooms", response_model=Classroom)
+async def create_classroom(classroom: ClassroomCreate):
+    classroom_obj = Classroom(**classroom.model_dump())
+    doc = classroom_obj.model_dump()
+    doc['created_at'] = doc['created_at'].isoformat()
+    await db.classrooms.insert_one(doc)
+    return classroom_obj
+
+@api_router.get("/classrooms", response_model=List[Classroom])
+async def get_classrooms():
+    classrooms = await db.classrooms.find({}, {"_id": 0}).to_list(1000)
+    for classroom in classrooms:
+        if isinstance(classroom['created_at'], str):
+            classroom['created_at'] = datetime.fromisoformat(classroom['created_at'])
+    return classrooms
+
+@api_router.get("/classrooms/{classroom_id}", response_model=Classroom)
+async def get_classroom(classroom_id: str):
+    classroom = await db.classrooms.find_one({"id": classroom_id}, {"_id": 0})
+    if not classroom:
+        raise HTTPException(status_code=404, detail="Classroom not found")
+    if isinstance(classroom['created_at'], str):
+        classroom['created_at'] = datetime.fromisoformat(classroom['created_at'])
+    return classroom
+
+@api_router.put("/classrooms/{classroom_id}", response_model=Classroom)
+async def update_classroom(classroom_id: str, classroom: ClassroomCreate):
+    updated_data = classroom.model_dump()
+    result = await db.classrooms.update_one(
+        {"id": classroom_id},
+        {"$set": updated_data}
+    )
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Classroom not found")
+    return await get_classroom(classroom_id)
+
+@api_router.delete("/classrooms/{classroom_id}")
+async def delete_classroom(classroom_id: str):
+    result = await db.classrooms.delete_one({"id": classroom_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Classroom not found")
+    return {"message": "Classroom deleted successfully"}
+
 # ==================== COURSES ENDPOINTS ====================
 
 @api_router.post("/courses", response_model=Course)
