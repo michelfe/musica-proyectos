@@ -194,17 +194,20 @@ export default function ScheduleView({
 
   // Draggable Block Component
   const DraggableBlock = ({ block, children }) => {
+    // Only use the actual block id, not originalId for non-split blocks
+    const blockId = block.isPartial ? (block.originalId || block.id) : block.id;
+    
     const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
-      id: block.originalId || block.id,
+      id: blockId,
       disabled: block.isPartial // Don't allow dragging partial blocks
     });
 
     const style = transform ? {
       transform: `translate3d(${transform.x}px, ${transform.y}px, 0)`,
       opacity: isDragging ? 0.5 : 1,
-      cursor: block.isPartial ? 'default' : 'move'
+      cursor: block.isPartial ? 'not-allowed' : 'grab'
     } : {
-      cursor: block.isPartial ? 'default' : 'move'
+      cursor: block.isPartial ? 'not-allowed' : 'grab'
     };
 
     return (
