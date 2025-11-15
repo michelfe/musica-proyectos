@@ -30,14 +30,61 @@ export default function TeacherScheduleView({
 
   // Filter only non-break slots for display
   const displaySlots = timeSlots.filter(slot => !slot.is_break);
+  const lunchSlot = timeSlots.find(slot => slot.is_lunch);
+
+  // Check if a block crosses lunch time
+  const blockCrossesLunch = (block) => {
+    if (!lunchSlot) return false;
+    const blockStart = block.start_time;
+    const blockEnd = block.end_time;
+    const lunchStart = lunchSlot.start;
+    const lunchEnd = lunchSlot.end;
+    return blockStart < lunchEnd && blockEnd > lunchStart;
+  };
+
+  // Split blocks that cross lunch into two parts
+  const splitBlocksForLunch = (blocks) => {
+    const result = [];
+    blocks.forEach(block => {
+      if (blockCrossesLunch(block)) {
+        const lunchStart = lunchSlot.start;
+        const lunchEnd = lunchSlot.end;
+        
+        if (block.start_time < lunchStart) {
+          result.push({
+            ...block,
+            id: block.id + '_before_lunch',
+            originalId: block.id,
+            end_time: lunchStart,
+            isPartial: true,
+            partLabel: 'antes almuerzo'
+          });
+        }
+        
+        if (block.end_time > lunchEnd) {
+          result.push({
+            ...block,
+            id: block.id + '_after_lunch',
+            originalId: block.id,
+            start_time: lunchEnd,
+            isPartial: true,
+            partLabel: 'después almuerzo'
+          });
+        }
+      } else {
+        result.push(block);
+      }
+    });
+    return result;
+  };
+
+  const splitTeacherBlocks = splitBlocksForLunch(teacherBlocks);
 
   // Calculate how many slots a block spans
   const calculateBlockSpan = (block) => {
     const startIdx = displaySlots.findIndex(slot => slot.start === block.start_time);
-    // Find the slot where the block ends (the slot that starts at or before block.end_time and ends at or after)
     let endIdx = displaySlots.findIndex(slot => slot.end === block.end_time);
     
-    // If exact match not found, find the slot that contains the end time
     if (endIdx === -1) {
       endIdx = displaySlots.findIndex((slot, idx) => {
         const nextSlot = displaySlots[idx + 1];
@@ -49,9 +96,9 @@ export default function TeacherScheduleView({
     return endIdx - startIdx + 1;
   };
 
-  // Check if a block is in the middle of another block (should be hidden)
+  // Check if a block is in the middle of another block
   const isBlockInMiddle = (day, time) => {
-    return teacherBlocks.some(block => {
+    return splitTeacherBlocks.some(block => {
       if (block.day !== day || block.start_time === time) return false;
       const startIdx = displaySlots.findIndex(slot => slot.start === block.start_time);
       let endIdx = displaySlots.findIndex(slot => slot.end === block.end_time);
@@ -67,7 +114,7 @@ export default function TeacherScheduleView({
   };
 
   const getBlocksForSlot = (day, time) => {
-    return teacherBlocks.filter(block => 
+    return splitTeacherBlocks.filter(block => 
       block.day === day && block.start_time === time
     );
   };
@@ -119,8 +166,8 @@ export default function TeacherScheduleView({
           ))}
 
           {/* Time Slots */}
-          {timeSlots.filter(slot => !slot.is_break).map((slot, idx) => (
-            <React.Fragment key={idx}>
+          {displaySlots.map((slot, idx) => (
+            <React.Fragment key={`slot-${idx}`}>
               <div className={`time-cell ${
                 slot.is_lunch ? 'lunch-cell' : ''
               }`}>
@@ -135,7 +182,7 @@ export default function TeacherScheduleView({
                 
                 return (
                   <div 
-                    key={`${day}-${slot.start}`} 
+                    key={`${day}-${slot.start}`}
                     className={`schedule-cell ${
                       slot.is_lunch ? 'lunch-cell' : ''
                     } ${isMiddle ? 'pointer-events-none' : ''}`}
@@ -167,6 +214,7 @@ export default function TeacherScheduleView({
                             <div className="flex-1">
                               <div className="block-course">{course?.code}</div>
                               <div className="block-type">{block.type}</div>
+                              {block.isPartial && <div className="text-xs opacity-75">({block.partLabel})</div>}
                               <div className="block-teacher text-xs">{cycle?.name}</div>
                               {block.classroom && (
                                 <div className="block-teacher">{block.classroom}</div>
@@ -177,7 +225,13 @@ export default function TeacherScheduleView({
                                 size="sm"
                                 variant="ghost"
                                 className="h-6 w-6 p-0 hover:bg-white/20"
-                                onClick={() => onEditBlock(block)}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  const originalBlock = block.originalId 
+                                    ? scheduleBlocks.find(b => b.id === block.originalId) 
+                                    : block;
+                                  onEditBlock(originalBlock);
+                                }}
                                 data-testid={`edit-teacher-block-${block.id}`}
                               >
                                 <Edit2 className="w-3 h-3" />
@@ -186,7 +240,10 @@ export default function TeacherScheduleView({
                                 size="sm"
                                 variant="ghost"
                                 className="h-6 w-6 p-0 hover:bg-white/20"
-                                onClick={() => onDeleteBlock(block.id)}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onDeleteBlock(block.originalId || block.id);
+                                }}
                                 data-testid={`delete-teacher-block-${block.id}`}
                               >
                                 <Trash2 className="w-3 h-3" />
