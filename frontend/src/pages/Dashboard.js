@@ -3,7 +3,7 @@ import axios from 'axios';
 import { toast } from 'sonner';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
 import { Button } from '../components/ui/button';
-import { Plus, Calendar, Users, BookOpen, GraduationCap } from 'lucide-react';
+import { Plus, Users, BookOpen, GraduationCap } from 'lucide-react';
 import ScheduleView from '../components/ScheduleView';
 import TeacherScheduleView from '../components/TeacherScheduleView';
 import ExcelView from '../components/ExcelView';
@@ -72,29 +72,27 @@ export default function Dashboard() {
     try {
       if (editingItem) {
         await axios.put(`${API}/courses/${editingItem.id}`, courseData);
-        toast.success('Curso actualizado exitosamente');
+        toast.success('Curso actualizado');
       } else {
         await axios.post(`${API}/courses`, courseData);
-        toast.success('Curso creado exitosamente');
+        toast.success('Curso creado');
       }
-      loadData();
+      await loadData();
       setShowCourseDialog(false);
       setEditingItem(null);
     } catch (error) {
-      console.error('Error saving course:', error);
       toast.error('Error al guardar el curso');
     }
   };
 
   const handleDeleteCourse = async (courseId) => {
-    if (!window.confirm('¿Está seguro de eliminar este curso?')) return;
+    if (!window.confirm('¿Eliminar este curso?')) return;
     try {
       await axios.delete(`${API}/courses/${courseId}`);
-      toast.success('Curso eliminado exitosamente');
-      loadData();
+      toast.success('Curso eliminado');
+      await loadData();
     } catch (error) {
-      console.error('Error deleting course:', error);
-      toast.error('Error al eliminar el curso');
+      toast.error('Error al eliminar');
     }
   };
 
@@ -102,29 +100,27 @@ export default function Dashboard() {
     try {
       if (editingItem) {
         await axios.put(`${API}/teachers/${editingItem.id}`, teacherData);
-        toast.success('Docente actualizado exitosamente');
+        toast.success('Docente actualizado');
       } else {
         await axios.post(`${API}/teachers`, teacherData);
-        toast.success('Docente creado exitosamente');
+        toast.success('Docente creado');
       }
-      loadData();
+      await loadData();
       setShowTeacherDialog(false);
       setEditingItem(null);
     } catch (error) {
-      console.error('Error saving teacher:', error);
-      toast.error('Error al guardar el docente');
+      toast.error('Error al guardar');
     }
   };
 
   const handleDeleteTeacher = async (teacherId) => {
-    if (!window.confirm('¿Está seguro de eliminar este docente?')) return;
+    if (!window.confirm('¿Eliminar este docente?')) return;
     try {
       await axios.delete(`${API}/teachers/${teacherId}`);
-      toast.success('Docente eliminado exitosamente');
-      loadData();
+      toast.success('Docente eliminado');
+      await loadData();
     } catch (error) {
-      console.error('Error deleting teacher:', error);
-      toast.error('Error al eliminar el docente');
+      toast.error('Error al eliminar');
     }
   };
 
@@ -132,108 +128,66 @@ export default function Dashboard() {
     try {
       if (editingItem) {
         await axios.put(`${API}/cycles/${editingItem.id}`, cycleData);
-        toast.success('Ciclo actualizado exitosamente');
+        toast.success('Ciclo actualizado');
       } else {
         await axios.post(`${API}/cycles`, cycleData);
-        toast.success('Ciclo creado exitosamente');
+        toast.success('Ciclo creado');
       }
-      loadData();
+      await loadData();
       setShowCycleDialog(false);
       setEditingItem(null);
     } catch (error) {
-      console.error('Error saving cycle:', error);
-      toast.error('Error al guardar el ciclo');
+      toast.error('Error al guardar');
     }
   };
 
   const handleDeleteCycle = async (cycleId) => {
-    if (!window.confirm('¿Está seguro de eliminar este ciclo?')) return;
+    if (!window.confirm('¿Eliminar este ciclo?')) return;
     try {
       await axios.delete(`${API}/cycles/${cycleId}`);
-      toast.success('Ciclo eliminado exitosamente');
-      loadData();
+      toast.success('Ciclo eliminado');
+      await loadData();
     } catch (error) {
-      console.error('Error deleting cycle:', error);
-      toast.error('Error al eliminar el ciclo');
+      toast.error('Error al eliminar');
     }
   };
 
   const handleSaveScheduleBlock = async (blockData) => {
     try {
-      // Check if blockData has an id (for updates) or use editingItem
       const isUpdate = blockData.id || editingItem;
       const blockId = blockData.id || editingItem?.id;
       
       if (isUpdate && blockId) {
-        // Remove id and created_at from blockData for the API call
         const { id, created_at, ...updateData } = blockData;
         await axios.put(`${API}/schedule-blocks/${blockId}`, updateData);
-        toast.success('Bloque actualizado exitosamente');
+        toast.success('Bloque actualizado');
       } else {
         await axios.post(`${API}/schedule-blocks`, blockData);
-        toast.success('Bloque creado exitosamente');
+        toast.success('Bloque creado');
       }
       
       await loadData();
       setShowScheduleDialog(false);
       setEditingItem(null);
     } catch (error) {
-      console.error('Error saving schedule block:', error);
-      
-      // Handle conflict errors (409)
-      if (error.response && error.response.status === 409) {
-        const conflictData = error.response.data;
-        
-        if (conflictData.detail && conflictData.detail.message) {
-          toast.error(conflictData.detail.message, {
-            duration: 6000,
-            style: {
-              background: '#fee2e2',
-              color: '#991b1b',
-              border: '2px solid #ef4444'
-            }
-          });
-        } else {
-          toast.error('Conflicto de horario detectado', {
-            duration: 5000
-          });
-        }
+      if (error.response?.status === 409) {
+        const msg = error.response.data?.detail?.message || 'Conflicto de horario';
+        toast.error(msg, { duration: 6000 });
       } else {
-        toast.error('Error al guardar el bloque');
+        toast.error('Error al guardar');
       }
     }
   };
 
   const handleDeleteScheduleBlock = async (blockId) => {
-    if (!window.confirm('¿Está seguro de eliminar este bloque?')) return;
+    if (!window.confirm('¿Eliminar este bloque?')) return;
     try {
       await axios.delete(`${API}/schedule-blocks/${blockId}`);
-      toast.success('Bloque eliminado exitosamente');
-      loadData();
+      toast.success('Bloque eliminado');
+      await loadData();
     } catch (error) {
-      console.error('Error deleting schedule block:', error);
-      toast.error('Error al eliminar el bloque');
+      toast.error('Error al eliminar');
     }
-  };
-
-  const handleEditCourse = (course) => {
-    setEditingItem(course);
-    setShowCourseDialog(true);
-  };
-
-  const handleEditTeacher = (teacher) => {
-    setEditingItem(teacher);
-    setShowTeacherDialog(true);
-  };
-
-  const handleEditCycle = (cycle) => {
-    setEditingItem(cycle);
-    setShowCycleDialog(true);
-  };
-
-  const handleEditScheduleBlock = (block) => {
-    setEditingItem(block);
-    setShowScheduleDialog(true);
   };
 
   if (loading) {
@@ -241,14 +195,14 @@ export default function Dashboard() {
       <div className="flex items-center justify-center min-h-screen">
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
-          <p className="text-gray-600">Cargando datos...</p>
+          <p className="text-gray-600">Cargando...</p>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="flex min-h-screen bg-gradient-to-br from-slate-50 to-slate-100" data-testid="dashboard">
+    <div className="flex min-h-screen bg-gradient-to-br from-slate-50 to-slate-100">
       <Sidebar
         courses={courses}
         teachers={teachers}
@@ -256,9 +210,9 @@ export default function Dashboard() {
         onAddCourse={() => { setEditingItem(null); setShowCourseDialog(true); }}
         onAddTeacher={() => { setEditingItem(null); setShowTeacherDialog(true); }}
         onAddCycle={() => { setEditingItem(null); setShowCycleDialog(true); }}
-        onEditCourse={handleEditCourse}
-        onEditTeacher={handleEditTeacher}
-        onEditCycle={handleEditCycle}
+        onEditCourse={(c) => { setEditingItem(c); setShowCourseDialog(true); }}
+        onEditTeacher={(t) => { setEditingItem(t); setShowTeacherDialog(true); }}
+        onEditCycle={(c) => { setEditingItem(c); setShowCycleDialog(true); }}
         onDeleteCourse={handleDeleteCourse}
         onDeleteTeacher={handleDeleteTeacher}
         onDeleteCycle={handleDeleteCycle}
@@ -269,55 +223,34 @@ export default function Dashboard() {
           <div className="bg-white rounded-2xl shadow-lg p-6 mb-6">
             <div className="flex items-center justify-between mb-6">
               <div>
-                <h1 className="text-4xl font-bold text-slate-800 mb-2" data-testid="page-title">
-                  Sistema de Horarios Universitarios
-                </h1>
-                <p className="text-slate-600">Gestiona horarios de clases, docentes y ciclos académicos</p>
+                <h1 className="text-4xl font-bold text-slate-800 mb-2">Sistema de Horarios</h1>
+                <p className="text-slate-600">Gestiona horarios universitarios</p>
               </div>
               <Button
                 onClick={() => { setEditingItem(null); setShowScheduleDialog(true); }}
-                className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg flex items-center gap-2 shadow-md hover:shadow-lg transition-all"
+                className="bg-blue-600 hover:bg-blue-700"
                 data-testid="add-schedule-block-btn"
               >
-                <Plus className="w-5 h-5" />
+                <Plus className="w-5 h-5 mr-2" />
                 Agregar Bloque
               </Button>
             </div>
 
             <Tabs defaultValue="cycles" className="w-full">
-              <TabsList className="grid w-full grid-cols-4 bg-slate-100 p-1 rounded-lg" data-testid="schedule-tabs">
-                <TabsTrigger 
-                  value="cycles" 
-                  className="flex items-center gap-2 data-[state=active]:bg-white data-[state=active]:shadow-sm"
-                  data-testid="cycles-tab"
-                >
-                  <GraduationCap className="w-4 h-4" />
+              <TabsList className="grid w-full grid-cols-4 bg-slate-100 p-1 rounded-lg">
+                <TabsTrigger value="cycles" data-testid="cycles-tab">
+                  <GraduationCap className="w-4 h-4 mr-2" />
                   Por Ciclos
                 </TabsTrigger>
-                <TabsTrigger 
-                  value="teachers" 
-                  className="flex items-center gap-2 data-[state=active]:bg-white data-[state=active]:shadow-sm"
-                  data-testid="teachers-tab"
-                >
-                  <Users className="w-4 h-4" />
+                <TabsTrigger value="teachers" data-testid="teachers-tab">
+                  <Users className="w-4 h-4 mr-2" />
                   Por Docente
                 </TabsTrigger>
-                <TabsTrigger 
-                  value="excel" 
-                  className="flex items-center gap-2 data-[state=active]:bg-white data-[state=active]:shadow-sm"
-                  data-testid="excel-tab"
-                >
-                  <BookOpen className="w-4 h-4" />
+                <TabsTrigger value="excel" data-testid="excel-tab">
+                  <BookOpen className="w-4 h-4 mr-2" />
                   Vista Excel
                 </TabsTrigger>
-                <TabsTrigger 
-                  value="conflicts" 
-                  className="flex items-center gap-2 data-[state=active]:bg-white data-[state=active]:shadow-sm"
-                  data-testid="conflicts-tab"
-                >
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-                  </svg>
+                <TabsTrigger value="conflicts" data-testid="conflicts-tab">
                   Conflictos
                 </TabsTrigger>
               </TabsList>
@@ -331,7 +264,7 @@ export default function Dashboard() {
                   courses={courses}
                   teachers={teachers}
                   timeSlots={timeSlots}
-                  onEditBlock={handleEditScheduleBlock}
+                  onEditBlock={(b) => { setEditingItem(b); setShowScheduleDialog(true); }}
                   onDeleteBlock={handleDeleteScheduleBlock}
                 />
               </TabsContent>
@@ -345,7 +278,7 @@ export default function Dashboard() {
                   courses={courses}
                   cycles={cycles}
                   timeSlots={timeSlots}
-                  onEditBlock={handleEditScheduleBlock}
+                  onEditBlock={(b) => { setEditingItem(b); setShowScheduleDialog(true); }}
                   onDeleteBlock={handleDeleteScheduleBlock}
                 />
               </TabsContent>
